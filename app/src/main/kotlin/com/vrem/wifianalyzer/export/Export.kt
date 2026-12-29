@@ -24,6 +24,11 @@ import com.vrem.util.EMPTY
 import com.vrem.wifianalyzer.R
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.model.WiFiSignal.Companion.FREQUENCY_UNITS
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -223,46 +228,49 @@ class Export
             wiFiDetails: List<WiFiDetail>,
             timestamp: String,
         ): String {
-            val items =
-                wiFiDetails.map {
-                    with(it) {
-                        val frequencyRange =
-                            "${wiFiSignal.wiFiChannelStart.frequency} - ${wiFiSignal.wiFiChannelEnd.frequency}"
-                        "  {\n" +
-                            "    \"timestamp\": \"${escapeJson(timestamp)}\",\n" +
-                            "    \"ssid\": \"${escapeJson(wiFiIdentifier.ssid)}\",\n" +
-                            "    \"bssid\": \"${escapeJson(wiFiIdentifier.bssid)}\",\n" +
-                            "    \"alias\": \"${escapeJson(wiFiIdentifier.alias)}\",\n" +
-                            "    \"level\": ${wiFiSignal.level},\n" +
-                            "    \"primaryChannel\": ${wiFiSignal.primaryWiFiChannel.channel},\n" +
-                            "    \"primaryFrequency\": ${wiFiSignal.primaryFrequency},\n" +
-                            "    \"centerChannel\": ${wiFiSignal.centerWiFiChannel.channel},\n" +
-                            "    \"centerFrequency\": ${wiFiSignal.centerFrequency},\n" +
-                            "    \"channelWidth\": ${wiFiSignal.wiFiWidth.frequencyWidth},\n" +
-                            "    \"frequencyRange\": \"${escapeJson(frequencyRange)}\",\n" +
-                            "    \"distance\": \"${escapeJson(wiFiSignal.distance)}\",\n" +
-                            "    \"is80211mc\": ${wiFiSignal.extra.is80211mc},\n" +
-                            "    \"security\": \"${escapeJson(wiFiSecurity.capabilities)}\",\n" +
-                            "    \"standard\": \"${escapeJson(wiFiSignal.extra.wiFiStandardDisplay(context))}\",\n" +
-                            "    \"fastRoaming\": \"${escapeJson(wiFiSignal.extra.fastRoamingDisplay(context))}\",\n" +
-                            "    \"vendor\": \"${escapeJson(wiFiAdditional.vendorName)}\"\n" +
-                            "  }"
+            val jsonArray =
+                buildJsonArray {
+                    wiFiDetails.forEach { detail ->
+                        with(detail) {
+                            val frequencyRange =
+                                "${wiFiSignal.wiFiChannelStart.frequency} - ${wiFiSignal.wiFiChannelEnd.frequency}"
+                            add(
+                                buildJsonObject {
+                                    put("timestamp", timestamp)
+                                    put("ssid", wiFiIdentifier.ssid)
+                                    put("bssid", wiFiIdentifier.bssid)
+                                    put("alias", wiFiIdentifier.alias)
+                                    put("level", wiFiSignal.level)
+                                    put("primaryChannel", wiFiSignal.primaryWiFiChannel.channel)
+                                    put("primaryFrequency", wiFiSignal.primaryFrequency)
+                                    put("centerChannel", wiFiSignal.centerWiFiChannel.channel)
+                                    put("centerFrequency", wiFiSignal.centerFrequency)
+                                    put("channelWidth", wiFiSignal.wiFiWidth.frequencyWidth)
+                                    put("frequencyRange", frequencyRange)
+                                    put("distance", wiFiSignal.distance)
+                                    put("is80211mc", wiFiSignal.extra.is80211mc)
+                                    put("security", wiFiSecurity.capabilities)
+                                    put("standard", wiFiSignal.extra.wiFiStandardDisplay(context))
+                                    put("fastRoaming", wiFiSignal.extra.fastRoamingDisplay(context))
+                                    put("vendor", wiFiAdditional.vendorName)
+                                },
+                            )
+                        }
                     }
                 }
-            return "[\n" + items.joinToString(",\n") + "\n]\n"
+            return jsonFormatter.encodeToString(jsonArray) + "\n"
         }
-
-        private fun escapeJson(value: String): String =
-            value
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\b", "\\b")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r")
-                .replace("\t", "\\t")
 
         companion object {
             private const val TIME_STAMP_FORMAT = "yyyy/MM/dd-HH:mm:ss"
             private const val FILE_DATE_FORMAT = "yyyy-MM-dd-HH-mm-ss"
+
+            @OptIn(ExperimentalSerializationApi::class)
+            private val jsonFormatter =
+                Json {
+                    prettyPrint = true
+                    prettyPrintIndent = "  "
+                    encodeDefaults = true
+                }
         }
     }

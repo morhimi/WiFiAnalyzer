@@ -32,6 +32,7 @@ import javax.inject.Singleton
 import kotlin.math.abs
 
 private const val MAX_HISTORY = 30
+private const val MAX_RTT_SAMPLES = 100
 private const val PING_INTERVAL_MS = 1000L
 private const val PING_TIMEOUT_MS = 1000
 
@@ -46,9 +47,10 @@ class PingService
         val pingState: StateFlow<PingUiState> = _pingState.asStateFlow()
 
         private var pingJob: Job? = null
-        private val rtts = mutableListOf<Double>()
+        private val rtts = ArrayDeque<Double>(MAX_RTT_SAMPLES)
         private var lastRtt: Double? = null
 
+        @Synchronized
         fun start(
             scope: CoroutineScope,
             dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -69,21 +71,26 @@ class PingService
                     while (isActive) {
                         val currentGw = gatewayProvider.getGatewayInfo()
                         if (!currentGw.isConnected) {
-                            _pingState.value =
-                                _pingState.value.copy(
-                                    gatewayInfo = currentGw,
-                                    status = PingStatus.IDLE,
-                                )
+                            synchronized(this@PingService) {
+                                _pingState.value =
+                                    _pingState.value.copy(
+                                        gatewayInfo = currentGw,
+                                        status = PingStatus.IDLE,
+                                    )
+                            }
                             break
                         }
 
                         val rtt = pingRunner.ping(currentGw.gatewayIp, PING_TIMEOUT_MS)
-                        updateStateWithPingResult(currentGw, rtt)
-                        delay(PING_INTERVAL_MS)
+                        if (isActive) {
+                            updateStateWithPingResult(currentGw, rtt)
+                            delay(PING_INTERVAL_MS)
+                        }
                     }
                 }
         }
 
+        @Synchronized
         internal fun updateStateWithPingResult(
             gwInfo: GatewayInfo,
             rtt: Double?,
@@ -96,7 +103,10 @@ class PingService
 
             var newJitter = currentState.jitterMs
             if (rtt != null) {
-                rtts.add(rtt)
+                if (rtts.size >= MAX_RTT_SAMPLES) {
+                    rtts.removeFirst()
+                }
+                rtts.addLast(rtt)
                 val prev = lastRtt
                 newJitter =
                     if (prev != null) {
@@ -145,12 +155,14 @@ class PingService
                 )
         }
 
+        @Synchronized
         fun pause() {
             pingJob?.cancel()
             pingJob = null
             _pingState.value = _pingState.value.copy(status = PingStatus.PAUSED)
         }
 
+        @Synchronized
         fun reset() {
             pingJob?.cancel()
             pingJob = null
@@ -164,5 +176,6 @@ class PingService
                 )
         }
 
+        @Synchronized
         fun isRunning(): Boolean = pingJob?.isActive == true
     }

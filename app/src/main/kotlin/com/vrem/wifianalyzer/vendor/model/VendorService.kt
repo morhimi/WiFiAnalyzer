@@ -21,13 +21,25 @@ import android.content.res.Resources
 import com.vrem.util.EMPTY
 import com.vrem.util.readFile
 import com.vrem.wifianalyzer.R
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.TreeMap
 
 class VendorService(
     private val resources: Resources,
+    coroutineScope: CoroutineScope? = null,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val vendorData: VendorData by lazy { load(resources) }
+
+    init {
+        coroutineScope?.launch(ioDispatcher) {
+            vendorData
+        }
+    }
 
     fun findVendorName(address: String = String.EMPTY): String = vendorData.macs[address.clean()].orEmpty()
 

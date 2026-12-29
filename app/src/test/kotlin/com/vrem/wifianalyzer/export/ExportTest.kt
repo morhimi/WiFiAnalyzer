@@ -243,6 +243,34 @@ class ExportTest {
     }
 
     @Test
+    fun dataJsonEscapesControlAndSpecialCharacters() {
+        // setup
+        val specialDetail =
+            WiFiDetail(
+                wiFiIdentifier = WiFiIdentifier("SSID\"\\/\b\u000C\n\r\t\u0001", "BSSID0", "Alias"),
+                wiFiSecurity = WiFiSecurity("[WPA2-PSK]"),
+                wiFiSignal =
+                    WiFiSignal(
+                        2412,
+                        2412,
+                        WiFiWidth.MHZ_20,
+                        -50,
+                        WiFiSignalExtra(true, WiFiStandard.AC, listOf(FastRoaming.FR_802_11R)),
+                    ),
+                wiFiAdditional = WiFiAdditional("Vendor"),
+            )
+        val timestamp = timestamp(date)
+        doReturn("802.11AC").whenever(context).getString(WiFiStandard.AC.fullResource)
+        doReturn("802.11R").whenever(context).getString(FastRoaming.FR_802_11R.textResource)
+        // execute
+        val actual = fixture.data(context, listOf(specialDetail), ExportFormat.JSON, timestamp)
+        // validate
+        assertThat(actual).contains("\"ssid\": \"SSID\\\"\\\\/\\b\\f\\n\\r\\t\\u0001\"")
+        verify(context).getString(WiFiStandard.AC.fullResource)
+        verify(context).getString(FastRoaming.FR_802_11R.textResource)
+    }
+
+    @Test
     fun filename() {
         // setup
         doReturn(appName).whenever(context).getString(R.string.app_name)

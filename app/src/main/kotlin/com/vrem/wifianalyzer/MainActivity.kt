@@ -43,8 +43,10 @@ import com.vrem.wifianalyzer.settings.ThemeStyle
 import com.vrem.wifianalyzer.wifi.scanner.ScannerService
 import com.vrem.wifianalyzer.wifi.shizuku.WiFiThrottleManager
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import javax.inject.Inject
 
@@ -67,20 +69,36 @@ class MainActivity : ComponentActivity() {
             if (requestCode == WiFiThrottleManager.SHIZUKU_REQUEST_CODE &&
                 grantResult == PackageManager.PERMISSION_GRANTED
             ) {
-                wiFiThrottleManager.onAppStart()
-                update()
+                lifecycleScope.launch(Dispatchers.IO) {
+                    wiFiThrottleManager.onAppStart()
+                    withContext(Dispatchers.Main) {
+                        update()
+                    }
+                }
             }
         }
 
     private val shizukuBinderReceivedListener =
         Shizuku.OnBinderReceivedListener {
-            if (settings.shizukuThrottle()) {
-                wiFiThrottleManager.onAppStart()
-                update()
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (settings.shizukuThrottle()) {
+                    wiFiThrottleManager.onAppStart()
+                    withContext(Dispatchers.Main) {
+                        update()
+                    }
+                }
+            }
+        }
+
+    private val shizukuBinderDeadListener =
+        Shizuku.OnBinderDeadListener {
+            lifecycleScope.launch(Dispatchers.IO) {
+                wiFiThrottleManager.onAppStop()
             }
         }
 
     private var showPermissionRationale by mutableStateOf(false)
+    private var permissionRequested = false
 
     internal val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
@@ -92,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 scannerService.resume()
                 update()
             } else {
-                finish()
+                scannerService.pause()
             }
         }
 
@@ -123,7 +141,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onDismiss = {
                         showPermissionRationale = false
-                        finish()
+                        scannerService.pause()
                     },
                 )
             }
@@ -141,12 +159,15 @@ class MainActivity : ComponentActivity() {
         runCatching {
             Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
             Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+            Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
         }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 settings.settingsData.collectLatest { settingsData ->
-                    wiFiThrottleManager.onSettingChanged(settingsData.shizukuThrottle)
+                    withContext(Dispatchers.IO) {
+                        wiFiThrottleManager.onSettingChanged(settingsData.shizukuThrottle)
+                    }
                     update()
                 }
             }
@@ -172,14 +193,18 @@ class MainActivity : ComponentActivity() {
     }
 
     public override fun onStop() {
-        wiFiThrottleManager.onAppStop()
+        lifecycleScope.launch(Dispatchers.IO) {
+            wiFiThrottleManager.onAppStop()
+        }
         scannerService.stop()
         super.onStop()
     }
 
     public override fun onStart() {
         super.onStart()
-        wiFiThrottleManager.onAppStart()
+        lifecycleScope.launch(Dispatchers.IO) {
+            wiFiThrottleManager.onAppStart()
+        }
         if (permissionService.permissionGranted()) {
             if (permissionService.locationEnabled()) {
                 scannerService.resume()
@@ -187,7 +212,11 @@ class MainActivity : ComponentActivity() {
                 scannerService.pause()
             }
         } else {
-            showPermissionRationale = true
+            scannerService.pause()
+            if (!permissionRequested) {
+                permissionRequested = true
+                showPermissionRationale = true
+            }
         }
     }
 
@@ -195,8 +224,11 @@ class MainActivity : ComponentActivity() {
         runCatching {
             Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
             Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener)
+            Shizuku.removeBinderDeadListener(shizukuBinderDeadListener)
         }
-        wiFiThrottleManager.onAppExit()
+        lifecycleScope.launch(Dispatchers.IO) {
+            wiFiThrottleManager.onAppExit()
+        }
         super.onDestroy()
     }
 }

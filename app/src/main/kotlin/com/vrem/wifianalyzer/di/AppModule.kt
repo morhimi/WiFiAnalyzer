@@ -41,6 +41,9 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 import com.vrem.wifianalyzer.Configuration as WiFiConfiguration
 
@@ -56,13 +59,20 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
 object AppModule {
     @Provides
     @Singleton
+    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Provides
+    @Singleton
     fun provideDataStore(
         @ApplicationContext context: Context,
     ): DataStore<Preferences> = context.settingsDataStore
 
     @Provides
     @Singleton
-    fun provideSettings(settingsRepository: SettingsRepository): Settings = Settings(settingsRepository)
+    fun provideSettings(
+        settingsRepository: SettingsRepository,
+        applicationScope: CoroutineScope,
+    ): Settings = Settings(settingsRepository, applicationScope)
 
     @Provides
     @Singleton
@@ -101,12 +111,15 @@ object AppModule {
     @Singleton
     fun provideVendorService(
         @ApplicationContext context: Context,
-    ): VendorService = VendorService(context.resources)
+        applicationScope: CoroutineScope,
+    ): VendorService = VendorService(context.resources, applicationScope)
 
     @Provides
     @Singleton
-    fun provideApAliasService(settingsRepository: SettingsRepository): ApAliasService =
-        ApAliasService(settingsRepository)
+    fun provideApAliasService(
+        settingsRepository: SettingsRepository,
+        applicationScope: CoroutineScope,
+    ): ApAliasService = ApAliasService(settingsRepository, applicationScope)
 
     @Provides
     @Singleton

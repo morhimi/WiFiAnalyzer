@@ -24,6 +24,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 
@@ -45,6 +47,9 @@ class ShizukuRunnerTest {
         requestedPermissionCode = null
         capturedArgs = null
         mockProcess = mock(Process::class.java)
+        whenever(mockProcess!!.inputStream).thenReturn(java.io.ByteArrayInputStream(byteArrayOf()))
+        whenever(mockProcess!!.errorStream).thenReturn(java.io.ByteArrayInputStream(byteArrayOf()))
+        whenever(mockProcess!!.outputStream).thenReturn(java.io.ByteArrayOutputStream())
         mockProcessThrows = false
         fixture =
             DefaultShizukuRunner(
@@ -138,7 +143,8 @@ class ShizukuRunnerTest {
     fun executeReturnsTrueWhenProcessExitsZero() {
         mockAvailable = true
         mockPermission = PackageManager.PERMISSION_GRANTED
-        whenever(mockProcess!!.waitFor()).thenReturn(0)
+        whenever(mockProcess!!.waitFor(any(), any())).thenReturn(true)
+        whenever(mockProcess!!.exitValue()).thenReturn(0)
 
         assertThat(fixture.execute("settings put global test 0")).isTrue()
         assertThat(capturedArgs).containsExactly("sh", "-c", "settings put global test 0")
@@ -148,9 +154,21 @@ class ShizukuRunnerTest {
     fun executeReturnsFalseWhenProcessExitsNonZero() {
         mockAvailable = true
         mockPermission = PackageManager.PERMISSION_GRANTED
-        whenever(mockProcess!!.waitFor()).thenReturn(1)
+        whenever(mockProcess!!.waitFor(any(), any())).thenReturn(true)
+        whenever(mockProcess!!.exitValue()).thenReturn(1)
 
         assertThat(fixture.execute("settings put global test 0")).isFalse()
+    }
+
+    @Test
+    fun executeReturnsFalseAndDestroysForciblyWhenProcessTimesOut() {
+        mockAvailable = true
+        mockPermission = PackageManager.PERMISSION_GRANTED
+        whenever(mockProcess!!.waitFor(any(), any())).thenReturn(false)
+
+        assertThat(fixture.execute("settings put global test 0")).isFalse()
+        verify(mockProcess!!).destroyForcibly()
+        verify(mockProcess!!).destroy()
     }
 
     @Test

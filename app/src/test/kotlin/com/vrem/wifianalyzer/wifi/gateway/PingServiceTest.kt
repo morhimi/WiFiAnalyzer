@@ -198,4 +198,17 @@ class PingServiceTest {
 
         verify(gatewayProvider).getGatewayInfo()
     }
+
+    @Test
+    fun updateStateWithPingResultCapsRttWindowAtMaxSamples() {
+        val gw = GatewayInfo(gatewayIp = "192.168.1.1", isConnected = true)
+        fixture.updateStateWithPingResult(gw, 500.0)
+        repeat(100) {
+            fixture.updateStateWithPingResult(gw, 10.0)
+        }
+        val state = fixture.pingState.value
+        assertThat(state.packetsSent).isEqualTo(101)
+        assertThat(state.maxRttMs).isEqualTo(10.0)
+        assertThat(state.avgRttMs).isEqualTo(10.0)
+    }
 }

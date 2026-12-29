@@ -25,9 +25,9 @@ import android.provider.Settings as AndroidSettings
 
 internal const val SETTING_WIFI_SCAN_THROTTLE_ENABLED = "wifi_scan_throttle_enabled"
 internal const val CMD_DISABLE_THROTTLE =
-    "cmd wifi set-scan-throttle-enabled disabled; settings put global wifi_scan_throttle_enabled 0"
+    "settings put global wifi_scan_throttle_enabled 0; cmd wifi set-scan-throttle-enabled disabled"
 internal const val CMD_ENABLE_THROTTLE =
-    "cmd wifi set-scan-throttle-enabled enabled; settings put global wifi_scan_throttle_enabled 1"
+    "settings put global wifi_scan_throttle_enabled 1; cmd wifi set-scan-throttle-enabled enabled"
 
 @Singleton
 class WiFiThrottleManager
@@ -42,15 +42,30 @@ class WiFiThrottleManager
             }.getOrDefault(true)
         },
     ) {
+        @Volatile
         internal var wasThrottlingOriginallyEnabled: Boolean? = null
             private set
 
+        @Volatile
         internal var throttledByApp: Boolean = false
             private set
 
+        fun isAvailable(): Boolean = shizukuRunner.isAvailable()
+
+        fun hasPermission(): Boolean = shizukuRunner.hasPermission()
+
+        fun requestPermission() {
+            shizukuRunner.requestPermission(SHIZUKU_REQUEST_CODE)
+        }
+
+        @Synchronized
         fun onAppStart() {
             if (!settings.shizukuThrottle()) return
-            if (!shizukuRunner.isAvailable() || !shizukuRunner.hasPermission()) return
+            if (!shizukuRunner.isAvailable()) return
+            if (!shizukuRunner.hasPermission()) {
+                shizukuRunner.requestPermission(SHIZUKU_REQUEST_CODE)
+                return
+            }
             if (throttledByApp) return
 
             if (wasThrottlingOriginallyEnabled == null) {
@@ -64,15 +79,18 @@ class WiFiThrottleManager
             }
         }
 
+        @Synchronized
         fun onAppStop() {
             restoreThrottling()
         }
 
+        @Synchronized
         fun onAppExit() {
             restoreThrottling()
             wasThrottlingOriginallyEnabled = null
         }
 
+        @Synchronized
         fun onSettingChanged(enabled: Boolean) {
             if (enabled) {
                 onAppStart()

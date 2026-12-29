@@ -17,11 +17,15 @@
  */
 package com.vrem.wifianalyzer.wifi.gateway
 
+import com.vrem.util.waitForCompat
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val PROCESS_WAIT_BUFFER_MS = 1000L
 
 @Singleton
 open class PingRunner
@@ -35,22 +39,31 @@ open class PingRunner
             return pingIcmp(host, timeoutMs) ?: pingSocket(host, timeoutMs)
         }
 
+        internal open fun startProcess(
+            host: String,
+            timeoutSec: Int,
+        ): Process =
+            ProcessBuilder("/system/bin/ping", "-c", "1", "-W", "$timeoutSec", host)
+                .redirectErrorStream(true)
+                .start()
+
         internal open fun pingIcmp(
             host: String,
             timeoutMs: Int,
         ): Double? =
             runCatching {
                 val timeoutSec = maxOf(1, timeoutMs / 1000)
-                val process =
-                    ProcessBuilder("/system/bin/ping", "-c", "1", "-W", "$timeoutSec", host)
-                        .redirectErrorStream(true)
-                        .start()
-                val text = process.inputStream.bufferedReader().use { it.readText() }
-                val exitCode = process.waitFor()
-                if (exitCode == 0) {
-                    parseIcmpOutput(text)
-                } else {
-                    null
+                val process = startProcess(host, timeoutSec)
+                try {
+                    val waitMs = timeoutSec * 1000L + PROCESS_WAIT_BUFFER_MS
+                    if (process.waitForCompat(waitMs, TimeUnit.MILLISECONDS)) {
+                        val text = process.inputStream.bufferedReader().use { it.readText() }
+                        parseIcmpOutput(text)
+                    } else {
+                        null
+                    }
+                } finally {
+                    process.destroy()
                 }
             }.getOrNull()
 

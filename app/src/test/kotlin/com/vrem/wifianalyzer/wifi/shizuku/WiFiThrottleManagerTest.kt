@@ -63,6 +63,29 @@ class WiFiThrottleManagerTest {
     }
 
     @Test
+    fun isAvailableDelegatesToRunner() {
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+
+        assertThat(fixture.isAvailable()).isTrue()
+        verify(shizukuRunner).isAvailable()
+    }
+
+    @Test
+    fun hasPermissionDelegatesToRunner() {
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
+
+        assertThat(fixture.hasPermission()).isTrue()
+        verify(shizukuRunner).hasPermission()
+    }
+
+    @Test
+    fun requestPermissionDelegatesToRunner() {
+        fixture.requestPermission()
+
+        verify(shizukuRunner).requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE)
+    }
+
+    @Test
     fun onAppStartWhenSettingDisabledDoesNothing() {
         whenever(settings.shizukuThrottle()).thenReturn(false)
 
@@ -89,7 +112,7 @@ class WiFiThrottleManagerTest {
     }
 
     @Test
-    fun onAppStartWhenShizukuNoPermissionDoesNothing() {
+    fun onAppStartWhenShizukuNoPermissionRequestsPermissionAndDoesNotExecuteCommand() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(false)
@@ -101,6 +124,7 @@ class WiFiThrottleManagerTest {
         verify(settings).shizukuThrottle()
         verify(shizukuRunner).isAvailable()
         verify(shizukuRunner).hasPermission()
+        verify(shizukuRunner).requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE)
         verify(shizukuRunner, never()).execute(any())
     }
 

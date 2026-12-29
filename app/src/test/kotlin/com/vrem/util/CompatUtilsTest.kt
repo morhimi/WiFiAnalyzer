@@ -148,4 +148,38 @@ class CompatUtilsTest {
         // validate
         assertThat(actual).isEqualTo(String.EMPTY)
     }
+
+    @Test
+    fun processWaitForCompatReturnsTrueOnZeroExit() {
+        val process: Process = mock()
+        whenever(process.waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).thenReturn(true)
+        whenever(process.exitValue()).thenReturn(0)
+
+        assertThat(process.waitForCompat(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).isTrue()
+        verify(process).waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        verify(process).exitValue()
+        verifyNoMoreInteractions(process)
+    }
+
+    @Test
+    fun processWaitForCompatDestroysForciblyOnTimeout() {
+        val process: Process = mock()
+        whenever(process.waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).thenReturn(false)
+
+        assertThat(process.waitForCompat(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).isFalse()
+        verify(process).waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        verify(process).destroyForcibly()
+        verifyNoMoreInteractions(process)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N_MR1])
+    fun processWaitForCompatLegacyUsesWaitFor() {
+        val process: Process = mock()
+        whenever(process.waitFor()).thenReturn(0)
+
+        assertThat(process.waitForCompat(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).isTrue()
+        verify(process).waitFor()
+        verifyNoMoreInteractions(process)
+    }
 }

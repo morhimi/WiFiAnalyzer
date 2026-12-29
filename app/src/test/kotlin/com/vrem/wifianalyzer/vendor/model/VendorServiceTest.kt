@@ -21,6 +21,9 @@ import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -168,4 +171,19 @@ class VendorServiceTest {
         // validate
         assertThat(actual).hasSize(macsSize)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun prewarmsVendorDataWhenCoroutineScopeProvided() =
+        runTest {
+            // arrange
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            val prewarmedService = VendorService(context.resources, this, dispatcher)
+
+            // execute
+            val actual = prewarmedService.findVendorName(macAddress.lowercase())
+
+            // validate
+            assertThat(actual).isEqualTo(vendorName)
+        }
 }

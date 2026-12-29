@@ -83,6 +83,7 @@ import java.util.Locale
 fun SettingsScreen(
     settings: Settings,
     modifier: Modifier = Modifier,
+    wiFiThrottleManager: WiFiThrottleManager? = null,
 ) {
     val context = LocalContext.current
     val settingsData by settings.settingsData.collectAsStateWithLifecycle()
@@ -124,14 +125,23 @@ fun SettingsScreen(
                 checked = settingsData.shizukuThrottle,
                 onCheckedChange = { enabled ->
                     if (enabled) {
-                        val isRunning = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+                        val isRunning =
+                            wiFiThrottleManager?.isAvailable()
+                                ?: runCatching { Shizuku.pingBinder() }.getOrDefault(false)
                         if (!isRunning) {
                             Toast.makeText(context, R.string.shizuku_not_running, Toast.LENGTH_LONG).show()
-                        } else if (runCatching {
-                                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-                            }.getOrDefault(false).not()
-                        ) {
-                            runCatching { Shizuku.requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE) }
+                        } else {
+                            val hasPerm =
+                                wiFiThrottleManager?.hasPermission()
+                                    ?: runCatching {
+                                        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+                                    }.getOrDefault(false)
+                            if (!hasPerm) {
+                                wiFiThrottleManager?.requestPermission()
+                                    ?: runCatching {
+                                        Shizuku.requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE)
+                                    }
+                            }
                         }
                     }
                     settings.updateShizukuThrottle(enabled)

@@ -18,9 +18,13 @@
 package com.vrem.wifianalyzer.wifi.shizuku
 
 import android.content.pm.PackageManager
+import com.vrem.util.waitForCompat
 import rikka.shizuku.Shizuku
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val PROCESS_TIMEOUT_SECONDS = 5L
 
 interface ShizukuRunner {
     fun isAvailable(): Boolean
@@ -93,7 +97,14 @@ class DefaultShizukuRunner
             runCatching {
                 if (!hasPermission()) return false
                 val args = arrayOf("sh", "-c", command)
-                val process = processLauncher(args)
-                process?.waitFor() == 0
+                val process = processLauncher(args) ?: return false
+                try {
+                    process.outputStream.close()
+                    process.inputStream.use { it.readBytes() }
+                    process.errorStream.use { it.readBytes() }
+                    process.waitForCompat(PROCESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                } finally {
+                    process.destroy()
+                }
             }.getOrDefault(false)
     }

@@ -82,5 +82,12 @@ class BuildUtilsTest {
     @Config(sdk = [Build.VERSION_CODES.O])
     fun minVersionPFalseBelowP() {
         assertThat(buildMinVersionP()).isFalse()
+        assertThat(buildMinVersionO()).isTrue()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N_MR1])
+    fun minVersionOFalseBelowO() {
+        assertThat(buildMinVersionO()).isFalse()
     }
 }

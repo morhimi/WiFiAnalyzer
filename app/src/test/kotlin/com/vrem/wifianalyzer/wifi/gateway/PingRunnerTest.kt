@@ -17,10 +17,20 @@
  */
 package com.vrem.wifianalyzer.wifi.gateway
 
+import android.os.Build
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.robolectric.annotation.Config
 
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class PingRunnerTest {
     private lateinit var fixture: PingRunner
 
@@ -103,5 +113,44 @@ class PingRunnerTest {
 
         val actual = testRunner.ping("192.168.1.1", 1000)
         assertThat(actual).isEqualTo(3.5)
+    }
+
+    @Test
+    fun pingIcmpParsesOutputAndDestroysProcessOnSuccess() {
+        val mockProcess: Process = mock()
+        whenever(mockProcess.waitFor(any(), any())).thenReturn(true)
+        whenever(mockProcess.exitValue()).thenReturn(0)
+        whenever(mockProcess.inputStream).thenReturn("64 bytes from 192.168.1.1: time=5.25 ms".byteInputStream())
+        val runner =
+            object : PingRunner() {
+                override fun startProcess(
+                    host: String,
+                    timeoutSec: Int,
+                ): Process = mockProcess
+            }
+
+        val actual = runner.pingIcmp("192.168.1.1", 1000)
+
+        assertThat(actual).isEqualTo(5.25)
+        verify(mockProcess).destroy()
+    }
+
+    @Test
+    fun pingIcmpDestroysProcessForciblyOnTimeout() {
+        val mockProcess: Process = mock()
+        whenever(mockProcess.waitFor(any(), any())).thenReturn(false)
+        val runner =
+            object : PingRunner() {
+                override fun startProcess(
+                    host: String,
+                    timeoutSec: Int,
+                ): Process = mockProcess
+            }
+
+        val actual = runner.pingIcmp("192.168.1.1", 1000)
+
+        assertThat(actual).isNull()
+        verify(mockProcess).destroyForcibly()
+        verify(mockProcess).destroy()
     }
 }
