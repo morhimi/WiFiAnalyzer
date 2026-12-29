@@ -108,7 +108,9 @@ val versionBuild = versionProperties.getProperty("version_build", "0")
 
 configure<ApplicationExtension> {
     namespace = "com.vrem.wifianalyzer"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     buildToolsVersion = "36.1.0"
 
     defaultConfig {
@@ -183,7 +185,11 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.withType<Test>().configureEach {
-    jvmArgs("-XX:+EnableDynamicAgentLoading")
+    jvmArgs(
+        "-XX:+EnableDynamicAgentLoading",
+        "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+    )
     maxHeapSize = "2g"
     forkEvery = 200
     testLogging {
