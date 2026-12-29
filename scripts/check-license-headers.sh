@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+#
+# Fails when a tracked source file is missing the GPLv3 license header.
+
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+patterns=('*.java' '*.kt' '*.kts' '*.xml' '*.svg')
+exclude_files=('app/config/ktlint/baseline.xml')
+header_lines=30
+
+is_excluded() {
+    local candidate="$1"
+    for excluded in "${exclude_files[@]}"; do
+        if [ "$candidate" = "$excluded" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+missing=()
+while IFS= read -r -d '' file; do
+    if is_excluded "$file"; then
+        continue
+    fi
+    header=$(head -n "$header_lines" "$file")
+    if ! grep -q 'VREM Software Development' <<<"$header" ||
+        ! grep -q 'GNU General Public License' <<<"$header"; then
+        missing+=("$file")
+    fi
+done < <(git ls-files -z "${patterns[@]}")
+
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "ERROR: missing GPLv3 license header in ${#missing[@]} file(s):"
+    printf '  %s\n' "${missing[@]}"
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        printf '::error file=%s,line=1::Missing GPLv3 license header\n' "${missing[@]}"
+    fi
+    exit 1
+fi
+
+echo "GPLv3 license header present in all checked source files (${patterns[*]})."
