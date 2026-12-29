@@ -17,56 +17,46 @@
  */
 package com.vrem.wifianalyzer.wifi.graphutils
 
-import android.view.View
-import com.vrem.wifianalyzer.MainContextHelper
+import com.vrem.wifianalyzer.settings.SettingsData
 import com.vrem.wifianalyzer.wifi.model.WiFiData
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
-import org.mockito.kotlin.whenever
 
 class GraphAdapterTest {
-    private val graphNotifier: GraphNotifier = mock()
-    private val view: View = mock()
+    private val graphNotifier1: GraphNotifier = mock()
+    private val graphNotifier2: GraphNotifier = mock()
     private val wiFiData: WiFiData = mock()
-    private val fixture = GraphAdapter(listOf(graphNotifier))
+    private val settingsData: SettingsData = mock()
+
+    private lateinit var fixture: GraphAdapter
+
+    @Before
+    fun setUp() {
+        fixture = GraphAdapter(listOf(graphNotifier1, graphNotifier2))
+    }
 
     @After
     fun tearDown() {
-        verifyNoMoreInteractions(graphNotifier)
-        verifyNoMoreInteractions(view)
-        verifyNoMoreInteractions(wiFiData)
-        MainContextHelper.INSTANCE.restore()
+        verifyNoMoreInteractions(graphNotifier1, graphNotifier2, wiFiData, settingsData)
     }
 
     @Test
-    fun update() {
-        // execute
-        fixture.update(wiFiData)
-        // validate
-        verify(graphNotifier).update(wiFiData)
+    fun updateNotifiesAllNotifiers() {
+        fixture.update(wiFiData, settingsData)
+
+        verify(graphNotifier1).update(wiFiData, settingsData)
+        verify(graphNotifier2).update(wiFiData, settingsData)
     }
 
     @Test
-    fun destroy() {
-        // Act
+    fun destroyDestroysAllNotifiers() {
         fixture.destroy()
-        // Assert
-        verify(graphNotifier).destroy()
-    }
 
-    @Test
-    fun graphs() {
-        // setup
-        whenever(graphNotifier.graph()).thenReturn(view)
-        // execute
-        val actual = fixture.graphs()
-        // validate
-        assertThat(actual).hasSize(1)
-        assertThat(actual[0]).isEqualTo(view)
-        verify(graphNotifier).graph()
+        verify(graphNotifier1).destroy()
+        verify(graphNotifier2).destroy()
     }
 }

@@ -17,148 +17,81 @@
  */
 package com.vrem.wifianalyzer.permission
 
-import android.Manifest
-import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class ApplicationPermissionTest {
-    private val activity: Activity = mock()
-    private val permissionDialog: PermissionDialog = mock()
-    private val fixture = ApplicationPermission(activity, permissionDialog)
+    private val context: Context = mock()
+    private lateinit var fixture: ApplicationPermission
 
-    @After
-    fun tearDown() {
-        verifyNoMoreInteractions(activity)
+    @Before
+    fun setUp() {
+        fixture = ApplicationPermission(context)
     }
 
     @Test
-    fun checkWithFineLocationGranted() {
-        // setup
-        whenever(
-            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION),
-        ).thenReturn(PackageManager.PERMISSION_GRANTED)
-        // execute
-        fixture.check()
-        // validate
-        verify(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        verify(activity, never()).isFinishing
-        verify(
-            activity,
-            never(),
-        ).requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), ApplicationPermission.REQUEST_CODE)
+    fun permissionsOnTiramisuIncludesNearbyWifiDevices() {
+        assertThat(fixture.permissions()).containsExactly(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.NEARBY_WIFI_DEVICES,
+        )
     }
 
     @Test
-    fun checkWithActivityFinish() {
-        // setup
-        whenever(
-            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION),
-        ).thenReturn(PackageManager.PERMISSION_DENIED)
-        whenever(activity.isFinishing).thenReturn(true)
-        // execute
-        fixture.check()
-        // validate
-        verify(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        verify(activity).isFinishing
-        verify(
-            activity,
-            never(),
-        ).requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), ApplicationPermission.REQUEST_CODE)
+    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    fun permissionsBeforeTiramisuOnlyIncludesFineLocation() {
+        assertThat(fixture.permissions()).containsExactly(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+        )
     }
 
     @Test
-    fun checkWithRequestPermissions() {
-        // setup
-        whenever(
-            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION),
-        ).thenReturn(PackageManager.PERMISSION_DENIED)
-        whenever(activity.isFinishing).thenReturn(false)
-        // execute
-        fixture.check()
-        // validate
-        verify(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        verify(activity).isFinishing
-        verify(permissionDialog).show()
+    fun grantedReturnsTrueWhenAllPermissionsGranted() {
+        whenever(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION))
+            .thenReturn(PackageManager.PERMISSION_GRANTED)
+        whenever(context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+            .thenReturn(PackageManager.PERMISSION_GRANTED)
+
+        assertThat(fixture.granted()).isTrue()
     }
 
     @Test
-    fun grantedWithRequestCode() {
-        // setup
-        val grantResults = intArrayOf(PackageManager.PERMISSION_GRANTED)
-        // execute
-        val actual = fixture.granted(ApplicationPermission.REQUEST_CODE, grantResults)
-        // validate
-        assertThat(actual).isTrue
+    fun grantedReturnsFalseWhenFineLocationDenied() {
+        whenever(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION))
+            .thenReturn(PackageManager.PERMISSION_DENIED)
+        whenever(context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+            .thenReturn(PackageManager.PERMISSION_GRANTED)
+
+        assertThat(fixture.granted()).isFalse()
     }
 
     @Test
-    fun grantedWithOtherRequestCode() {
-        // setup
-        val grantResults = intArrayOf(PackageManager.PERMISSION_GRANTED)
-        // execute
-        val actual = fixture.granted(-ApplicationPermission.REQUEST_CODE, grantResults)
-        // validate
-        assertThat(actual).isFalse
+    fun grantedReturnsFalseWhenNearbyDevicesDenied() {
+        whenever(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION))
+            .thenReturn(PackageManager.PERMISSION_GRANTED)
+        whenever(context.checkSelfPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+            .thenReturn(PackageManager.PERMISSION_DENIED)
+
+        assertThat(fixture.granted()).isFalse()
     }
 
     @Test
-    fun grantedWithNoResults() {
-        // setup
-        val grantResults = intArrayOf()
-        // execute
-        val actual = fixture.granted(ApplicationPermission.REQUEST_CODE, grantResults)
-        // validate
-        assertThat(actual).isFalse
-    }
+    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    fun grantedReturnsTrueBeforeTiramisuWhenLocationGranted() {
+        whenever(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION))
+            .thenReturn(PackageManager.PERMISSION_GRANTED)
 
-    @Test
-    fun grantedWithNoPermissionGranted() {
-        // setup
-        val grantResults = intArrayOf(PackageManager.PERMISSION_DENIED)
-        // execute
-        val actual = fixture.granted(ApplicationPermission.REQUEST_CODE, grantResults)
-        // validate
-        assertThat(actual).isFalse
-    }
-
-    @Test
-    fun grantedWhenPermissionGranted() {
-        // setup
-        doReturn(
-            PackageManager.PERMISSION_GRANTED,
-        ).whenever(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        // execute
-        val actual = fixture.granted()
-        // validate
-        assertThat(actual).isTrue
-        verify(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-    }
-
-    @Test
-    fun grantedWhenPermissionDenied() {
-        // setup
-        doReturn(
-            PackageManager.PERMISSION_DENIED,
-        ).whenever(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        // execute
-        val actual = fixture.granted()
-        // validate
-        assertThat(actual).isFalse
-        verify(activity).checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        assertThat(fixture.granted()).isTrue()
     }
 }

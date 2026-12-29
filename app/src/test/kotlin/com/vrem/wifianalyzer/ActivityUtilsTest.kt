@@ -20,11 +20,8 @@ package com.vrem.wifianalyzer
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.view.View
 import android.view.Window
 import android.view.WindowManager
-import androidx.appcompat.app.ActionBar
-import androidx.appcompat.widget.Toolbar
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
@@ -42,48 +39,29 @@ import org.robolectric.annotation.Config
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class ActivityUtilsTest {
     private val window: Window = mock()
-    private val actionBar: ActionBar = mock()
-    private val toolbar: Toolbar = mock()
     private val intent: Intent = mock()
     private val intentArgumentCaptor = argumentCaptor<Intent>()
-    private val mainActivity = MainContextHelper.INSTANCE.mainActivity
-    private val settings = MainContextHelper.INSTANCE.settings
+    private val mainActivity: MainActivity = mock()
+    private val settings: com.vrem.wifianalyzer.settings.Settings = mock()
 
     @After
     fun tearDown() {
-        MainContextHelper.INSTANCE.restore()
         verifyNoMoreInteractions(mainActivity)
-        verifyNoMoreInteractions(toolbar)
-        verifyNoMoreInteractions(actionBar)
         verifyNoMoreInteractions(window)
         verifyNoMoreInteractions(settings)
         verifyNoMoreInteractions(intent)
     }
 
     @Test
-    fun setupToolbar() {
-        // setup
-        doReturn(toolbar).whenever(mainActivity).findViewById<View>(R.id.toolbar)
-        doReturn(actionBar).whenever(mainActivity).supportActionBar
-        // execute
-        val actual = mainActivity.setupToolbar()
-        // validate
-        assertThat(actual).isEqualTo(toolbar)
-        verify(mainActivity).findViewById<View>(R.id.toolbar)
-        verify(mainActivity).supportActionBar
-        verify(mainActivity).setSupportActionBar(toolbar)
-        verify(actionBar).setHomeButtonEnabled(true)
-        verify(actionBar).setDisplayHomeAsUpEnabled(true)
-    }
-
-    @Test
     fun keepScreenOnSwitchOn() {
         // setup
+        doReturn(settings).whenever(mainActivity).settings
         doReturn(true).whenever(settings).keepScreenOn()
         doReturn(window).whenever(mainActivity).window
         // execute
         mainActivity.keepScreenOn()
         // validate
+        verify(mainActivity).settings
         verify(settings).keepScreenOn()
         verify(mainActivity).window
         verify(window).addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -92,11 +70,13 @@ class ActivityUtilsTest {
     @Test
     fun keepScreenOnSwitchOff() {
         // setup
+        doReturn(settings).whenever(mainActivity).settings
         doReturn(false).whenever(settings).keepScreenOn()
         doReturn(window).whenever(mainActivity).window
         // execute
         mainActivity.keepScreenOn()
         // validate
+        verify(mainActivity).settings
         verify(settings).keepScreenOn()
         verify(mainActivity).window
         verify(window).clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -30,22 +30,31 @@ class BuildUtilsTest {
     @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
     fun minVersionTrueOnCurrentSdk() {
         assertThat(buildMinVersionT()).isTrue()
+        assertThat(buildMinVersionS()).isTrue()
         assertThat(buildMinVersionR()).isTrue()
         assertThat(buildMinVersionQ()).isTrue()
         assertThat(buildMinVersionP()).isTrue()
-        assertThat(buildVersionP()).isFalse()
     }
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
     fun minVersionTOnTiramisu() {
         assertThat(buildMinVersionT()).isTrue()
+        assertThat(buildMinVersionS()).isTrue()
     }
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.S])
     fun minVersionTFalseBelowTiramisu() {
         assertThat(buildMinVersionT()).isFalse()
+        assertThat(buildMinVersionS()).isTrue()
+        assertThat(buildMinVersionR()).isTrue()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun minVersionSFalseBelowS() {
+        assertThat(buildMinVersionS()).isFalse()
         assertThat(buildMinVersionR()).isTrue()
     }
 
@@ -67,13 +76,18 @@ class BuildUtilsTest {
     fun minVersionQFalseBelowQ() {
         assertThat(buildMinVersionQ()).isFalse()
         assertThat(buildMinVersionP()).isTrue()
-        assertThat(buildVersionP()).isTrue()
     }
 
     @Test
     @Config(sdk = [Build.VERSION_CODES.O])
-    fun versionPFalseBelowP() {
+    fun minVersionPFalseBelowP() {
         assertThat(buildMinVersionP()).isFalse()
-        assertThat(buildVersionP()).isFalse()
+        assertThat(buildMinVersionO()).isTrue()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N_MR1])
+    fun minVersionOFalseBelowO() {
+        assertThat(buildMinVersionO()).isFalse()
     }
 }

@@ -17,25 +17,23 @@
  */
 package com.vrem.wifianalyzer.wifi.scanner
 
-import android.os.Handler
-import com.vrem.wifianalyzer.MainActivity
+import android.content.Context
+import android.net.ConnectivityManager
 import com.vrem.wifianalyzer.permission.PermissionService
 import com.vrem.wifianalyzer.settings.Settings
+import com.vrem.wifianalyzer.vendor.model.VendorService
 import com.vrem.wifianalyzer.wifi.manager.WiFiManagerWrapper
+import com.vrem.wifianalyzer.wifi.model.ApAliasService
 import com.vrem.wifianalyzer.wifi.model.WiFiData
-
-fun interface UpdateNotifier { // Compliant, function interface used
-    fun update(wiFiData: WiFiData)
-}
+import kotlinx.coroutines.flow.StateFlow
 
 interface ScannerService {
+    val runningFlow: StateFlow<Boolean>
+    val wiFiDataFlow: StateFlow<WiFiData>
+
     fun update()
 
     fun wiFiData(): WiFiData
-
-    fun register(updateNotifier: UpdateNotifier): Boolean
-
-    fun unregister(updateNotifier: UpdateNotifier): Boolean
 
     fun pause()
 
@@ -51,17 +49,31 @@ interface ScannerService {
 }
 
 fun makeScannerService(
-    mainActivity: MainActivity,
+    context: Context,
     wiFiManagerWrapper: WiFiManagerWrapper,
-    handler: Handler,
+    permissionService: PermissionService,
     settings: Settings,
+    apAliasService: ApAliasService,
+    vendorService: VendorService,
+    connectivityManager: ConnectivityManager? = null,
 ): ScannerService {
-    val cache = Cache()
-    val transformer = Transformer(cache)
-    val permissionService = PermissionService(mainActivity)
-    val scanner = Scanner(wiFiManagerWrapper, settings, permissionService, transformer)
-    scanner.periodicScan = PeriodicScan(scanner, handler, settings)
-    scanner.scannerCallback = ScannerCallback(wiFiManagerWrapper, cache)
-    scanner.scanResultsReceiver = ScanResultsReceiver(mainActivity, scanner.scannerCallback)
+    val cache = Cache(settings)
+    val transformer = Transformer(cache, apAliasService, vendorService)
+    val scannerCallback = ScannerCallback(wiFiManagerWrapper, cache)
+    val scanResultsReceiver = ScanResultsReceiver(context, scannerCallback)
+    val scanner =
+        Scanner(
+            wiFiManagerWrapper = wiFiManagerWrapper,
+            settings = settings,
+            permissionService = permissionService,
+            transformer = transformer,
+            cache = cache,
+            scanResultsReceiver = scanResultsReceiver,
+            scannerCallback = scannerCallback,
+        )
+    scanner.wiFiConnectionCallback =
+        connectivityManager?.let { cm ->
+            WiFiConnectionCallback(cm, scanner::onConnectionChanged)
+        }
     return scanner
 }

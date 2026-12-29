@@ -17,7 +17,7 @@
  */
 package com.vrem.wifianalyzer.wifi.graphutils
 
-import com.patrykandpatrick.vico.views.common.Point
+import com.patrykandpatrick.vico.compose.common.Point
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import kotlin.math.hypot
 
@@ -39,7 +39,13 @@ internal fun Point.withinProximity(
     canvasX: Float,
     canvasY: Float,
     thresholdPx: Float,
-): Boolean = distanceTo(canvasX, canvasY) < thresholdPx
+): Boolean {
+    val distX = if (x.isNaN()) 0f else kotlin.math.abs(x - canvasX)
+    if (distX > thresholdPx) return false
+    val distY = if (y.isNaN()) 0f else y - canvasY
+    if (distY >= -thresholdPx) return true
+    return distanceTo(canvasX, canvasY) < thresholdPx
+}
 
 internal fun matchDetails(
     points: List<MarkerPoint>,
@@ -47,14 +53,28 @@ internal fun matchDetails(
     touch: Point,
     thresholdPx: Float,
     pointMap: Map<Long, List<WiFiDetail>>,
+    seriesList: List<WiFiDetail> = emptyList(),
 ): List<WiFiDetail> =
     points
         .asSequence()
-        .map { it to touch.distanceTo(canvasX, it.canvasY) }
-        .filter { it.second < thresholdPx }
-        .filter { pointMap.containsKey(it.first.entry.key) }
-        .flatMap { (point, dist) ->
-            pointMap.getValue(point.entry.key).map { it to dist }
+        .filter { touch.withinProximity(canvasX, it.canvasY, thresholdPx) }
+        .map { point ->
+            val details =
+                pointMap[point.entry.key]
+                    ?: seriesList.filter { it.wiFiSignal.inRange(point.entry.x) }
+            point to details
+        }.filter { it.second.isNotEmpty() }
+        .map { (point, details) ->
+            val dist =
+                if (touch.y.isNaN() || touch.y < point.canvasY) {
+                    touch.distanceTo(canvasX, point.canvasY)
+                } else {
+                    val distX = if (touch.x.isNaN()) 0f else kotlin.math.abs(touch.x - canvasX)
+                    distX + (touch.y - point.canvasY) * 0.1f
+                }
+            details to dist
+        }.flatMap { (details, dist) ->
+            details.map { it to dist }
         }.sortedBy { it.second }
         .map { it.first }
         .distinct()

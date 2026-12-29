@@ -244,6 +244,22 @@ class SeriesCacheTest {
         }
     }
 
+    @Test
+    fun lookupAndDifferenceMatchByIdentifierWhenSignalLevelChanges() {
+        // Arrange
+        val initial = makeWiFiDetail("SSID0")
+        fixture.put(initial, seriesData1)
+        val updatedSignalDetail =
+            initial.copy(
+                wiFiSignal = WiFiSignal(100, 100, WiFiWidth.MHZ_20, -75),
+            )
+        // Act & Assert
+        assertThat(fixture.contains(updatedSignalDetail)).isTrue
+        assertThat(fixture[updatedSignalDetail]).isEqualTo(seriesData1)
+        assertThat(fixture.difference(setOf(updatedSignalDetail))).isEmpty()
+        assertThat(fixture.remove(listOf(updatedSignalDetail))).containsExactly(seriesData1)
+    }
+
     private fun makeWiFiDetail(ssid: String): WiFiDetail =
         WiFiDetail(
             WiFiIdentifier(ssid, "BSSID"),

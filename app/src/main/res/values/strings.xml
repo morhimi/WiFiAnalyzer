@@ -18,9 +18,6 @@
   -->
 
 <resources>
-    <bool name="cache_off_default" translatable="false">false</bool>
-    <bool name="keep_screen_on_default" translatable="false">false</bool>
-    <bool name="wifi_off_on_exit_default" translatable="false">false</bool>
     <string name="about_contributor_title">"Contributors"</string>
     <string name="about_description_text">"Optimize your Wi-Fi network, by checking Wi-Fi network status, signal strength and identifying crowded channels using an open-source WiFiAnalyzer for Android"</string>
     <string name="about_description_title">"Description:"</string>
@@ -45,14 +42,19 @@
     <string name="action_channel_graph">"Channel Graph"</string>
     <string name="action_channel_rating">"Channel Rating"</string>
     <string name="action_export">"Export"</string>
+    <string name="action_ping">"Ping &amp; Jitter"</string>
     <string name="action_settings">"Settings"</string>
     <string name="action_time_graph">"Time Graph"</string>
     <string name="action_vendors">"Vendors"</string>
     <string name="al" translatable="false">"<u>Apache License 2.0</u>"</string>
     <string name="al_url" translatable="false">"http://www.apache.org/licenses/LICENSE-2.0"</string>
+    <string name="ap_alias_clear">"Clear"</string>
+    <string name="ap_alias_edit">"Edit Alias"</string>
+    <string name="ap_alias_hint">"Enter custom name (e.g. Living Room)"</string>
+    <string name="ap_alias_save">"Save"</string>
+    <string name="ap_alias_title">"Access Point Name"</string>
     <string name="ap_view_compact">"Compact"</string>
     <string name="ap_view_complete">"Complete"</string>
-    <string name="ap_view_default" translatable="false">"0"</string>
     <string name="ap_view_key" translatable="false">"view"</string>
     <string name="ap_view_summary" translatable="false">"%s"</string>
     <string name="ap_view_title">"Access Point Display"</string>
@@ -73,7 +75,6 @@
     <string name="channel_short_name">"CH"</string>
     <string name="connection_view_compact">"Compact"</string>
     <string name="connection_view_complete">"Complete"</string>
-    <string name="connection_view_default" translatable="false">"1"</string>
     <string name="connection_view_hide">"Hide"</string>
     <string name="connection_view_key" translatable="false">"connection"</string>
     <string name="connection_view_summary" translatable="false">"%s"</string>
@@ -84,7 +85,16 @@
     <string name="current_connection">"Current connection"</string>
     <string name="experimental_key" translatable="false">"experimental_key"</string>
     <string name="experimental_title" translatable="false">"Experimental"</string>
+    <string name="export_action_save">"Save to File"</string>
+    <string name="export_action_share">"Share"</string>
+    <string name="export_cancel">"Cancel"</string>
+    <string name="export_format_csv" translatable="false">"CSV"</string>
+    <string name="export_format_json" translatable="false">"JSON"</string>
+    <string name="export_format_text">"Plain Text"</string>
+    <string name="export_format_title">"Export Format"</string>
     <string name="export_not_available">"Export not available"</string>
+    <string name="export_save_failed">"Failed to save export"</string>
+    <string name="export_save_success">"Export saved successfully"</string>
     <string name="fast_roaming_k" translatable="false">"802.11k"</string>
     <string name="fast_roaming_okc" translatable="false">"OKC"</string>
     <string name="fast_roaming_r" translatable="false">"802.11r"</string>
@@ -106,13 +116,11 @@
     <string name="gpl_url" translatable="false">"http://www.gnu.org/licenses/gpl-3.0.html"</string>
     <string name="graph_axis_y">"Signal Strength (dBm)"</string>
     <string name="graph_channel_axis_x">"Wi-Fi Channels"</string>
-    <string name="graph_maximum_y_default" translatable="false">"2"</string>
     <string name="graph_maximum_y_key" translatable="false">"graph_maximum_y"</string>
     <string name="graph_maximum_y_summary" translatable="false">"%s"</string>
     <string name="graph_maximum_y_title">"Graph Maximum Signal Strength"</string>
     <string name="graph_time_axis_x">"Scan Count"</string>
     <string name="group_by_channel">"Channel"</string>
-    <string name="group_by_default" translatable="false">"0"</string>
     <string name="group_by_key" translatable="false">"group_by"</string>
     <string name="group_by_none">"None"</string>
     <string name="group_by_ssid" translatable="false">"SSID"</string>
@@ -134,13 +142,13 @@
     <string name="permission_msg">"As of Android Marshmallow, location permissions are required to perform a Wi-Fi scan. You will be prompted to enable location services/permissions. Since this app does not require internet access, you can be confident that this app cannot transmit your location!"</string>
     <string name="reset_key" translatable="false">"reset"</string>
     <string name="reset_title">"Reset"</string>
-    <string name="scan_speed_default" translatable="false">"5"</string>
     <string name="scan_speed_key" translatable="false">"scan_speed"</string>
     <string name="scan_speed_summary">"%s seconds between each scan"</string>
     <string name="scan_speed_title">"Scan Interval"</string>
     <string name="scanner_message">"Scanning &#8230;"</string>
     <string name="scanner_pause">"Pause"</string>
     <string name="scanner_play">"Play"</string>
+    <string name="search_hint">"Search"</string>
     <string name="security_none">"None"</string>
     <string name="security_type_dpp" translatable="false">"DPP"</string>
     <string name="security_type_eap" translatable="false">"EAP"</string>
@@ -164,7 +172,6 @@
     <string name="security_wps" translatable="false">"WPS"</string>
     <string name="selected_menu_key" translatable="false">"selected_menu"</string>
     <string name="sort_by_channel">"Channel"</string>
-    <string name="sort_by_default" translatable="false">"0"</string>
     <string name="sort_by_key" translatable="false">"sort_by"</string>
     <string name="sort_by_signal_strength">"Signal Strength"</string>
     <string name="sort_by_ssid" translatable="false">"SSID"</string>
@@ -172,12 +179,14 @@
     <string name="sort_by_title">"Sort Access Points By"</string>
     <string name="theme_black">"Black"</string>
     <string name="theme_dark">"Dark"</string>
-    <string name="theme_default" translatable="false">"0"</string>
     <string name="theme_key" translatable="false">"theme"</string>
     <string name="theme_light">"Light"</string>
     <string name="theme_summary" translatable="false">"%s"</string>
     <string name="theme_system">"System"</string>
     <string name="theme_title">"Theme"</string>
+    <string name="dynamic_color_key" translatable="false">"dynamic_color"</string>
+    <string name="dynamic_color_summary">"Use colors from your wallpaper (Android 12+)"</string>
+    <string name="dynamic_color_title">"Dynamic color"</string>
     <string name="throttling_msg">"Android 9 introduced Wi-Fi scan throttling. Android 10 has a new developer option to toggle the throttling off under (Settings - Developer Options - Networking - Wi-Fi scan throttling)."</string>
     <string name="vendor_search_hint" translatable="false">"00:0C:41 CISCO"</string>
     <string name="wifi_band_2ghz" translatable="false">"2.4 GHz"</string>
@@ -206,4 +215,49 @@
     <string name="wifi_width_80mhz" translatable="false">"80 MHz"</string>
     <string name="wifi_width_160mhz" translatable="false">"160 MHz"</string>
     <string name="wifi_width_320mhz" translatable="false">"320 MHz"</string>
+    <string name="ping_gateway_title">"Default Gateway"</string>
+    <string name="ping_latency">"Latency"</string>
+    <string name="ping_jitter">"Jitter"</string>
+    <string name="ping_packet_loss">"Loss"</string>
+    <string name="ping_packets">"Packets"</string>
+    <string name="ping_min">"Min"</string>
+    <string name="ping_avg">"Avg"</string>
+    <string name="ping_max">"Max"</string>
+    <string name="ping_status_idle">"Idle"</string>
+    <string name="ping_status_measuring">"Measuring"</string>
+    <string name="ping_status_paused">"Paused"</string>
+    <string name="ping_quality_excellent">"Excellent"</string>
+    <string name="ping_quality_good">"Good"</string>
+    <string name="ping_quality_fair">"Fair"</string>
+    <string name="ping_quality_poor">"Poor"</string>
+    <string name="ping_quality_unreachable">"Unreachable"</string>
+    <string name="ping_no_gateway">"No active Wi-Fi gateway detected"</string>
+    <string name="ping_start">"Start"</string>
+    <string name="ping_pause">"Pause"</string>
+    <string name="ping_reset">"Reset"</string>
+    <string name="ping_history_title">"Real-Time Latency History"</string>
+    <string name="ping_interface">"Interface"</string>
+    <string name="ping_local_ip">"Local IP"</string>
+    <string name="ping_link_speed">"Link Speed"</string>
+    <string name="shizuku_throttle_key" translatable="false">"shizuku_throttle"</string>
+    <string name="shizuku_throttle_title">"Bypass Wi-Fi scan throttling (Shizuku / Shevery)"</string>
+    <string name="shizuku_throttle_summary">"Temporarily lift system scan rate limits using Shizuku or Shevery while in foreground"</string>
+    <string name="shizuku_not_running">"Shizuku / Shevery service is not running. Please start Shizuku or Shevery."</string>
+    <string name="shizuku_permission_denied">"Shizuku / Shevery permission was not granted."</string>
+    <string name="privilege_provider_shevery" translatable="false">"Shevery"</string>
+    <string name="privilege_provider_shizuku" translatable="false">"Shizuku"</string>
+    <string name="privilege_provider_generic">"Shizuku / Shevery"</string>
+    <string name="privilege_status_active_title">"Active via %1$s"</string>
+    <string name="privilege_status_active_summary">"Verified: system scan throttling is disabled"</string>
+    <string name="privilege_status_already_disabled_title">"Granted via %1$s (Already off)"</string>
+    <string name="privilege_status_already_disabled_summary">"System scan throttling is already disabled"</string>
+    <string name="privilege_status_ready_title">"Permission granted via %1$s"</string>
+    <string name="privilege_status_ready_summary">"Ready — enable the toggle above to lift throttling"</string>
+    <string name="privilege_status_permission_required_title">"Permission required (%1$s)"</string>
+    <string name="privilege_status_permission_required_summary">"Tap to grant permission"</string>
+    <string name="privilege_status_failed_title">"Verification failed (%1$s)"</string>
+    <string name="privilege_status_failed_summary_still_enabled">"Command ran, but system throttling is still enabled. Tap to retry."</string>
+    <string name="privilege_status_failed_summary_error">"Failed to apply command. Tap to retry."</string>
+    <string name="privilege_status_unavailable_title">"Service not running"</string>
+    <string name="privilege_status_unavailable_summary">"Start Shizuku or Shevery, then tap to recheck"</string>
 </resources>

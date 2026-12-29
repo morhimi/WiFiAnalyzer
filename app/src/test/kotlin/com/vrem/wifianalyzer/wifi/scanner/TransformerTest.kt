@@ -22,6 +22,9 @@ import android.net.wifi.ScanResult.InformationElement
 import android.net.wifi.WifiInfo
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vrem.util.EMPTY
+import com.vrem.wifianalyzer.vendor.model.VendorService
+import com.vrem.wifianalyzer.wifi.model.ApAliasService
 import com.vrem.wifianalyzer.wifi.model.BSSID
 import com.vrem.wifianalyzer.wifi.model.FastRoaming
 import com.vrem.wifianalyzer.wifi.model.SSID
@@ -33,6 +36,7 @@ import com.vrem.wifianalyzer.wifi.model.WiFiStandard
 import com.vrem.wifianalyzer.wifi.model.WiFiWidth
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
@@ -80,7 +84,16 @@ class TransformerTest {
     private val cacheResults = withCacheResults()
     private val wifiInfo = withWiFiInfo()
     private val cache: Cache = mock()
-    private val fixture = Transformer(cache)
+    private val apAliasService: ApAliasService = mock()
+    private val vendorService: VendorService = mock()
+    private val fixture = Transformer(cache, apAliasService, vendorService)
+
+    @Before
+    fun setUp() {
+        whenever(apAliasService.getAlias(org.mockito.kotlin.any())).thenReturn("")
+        whenever(vendorService.findVendorName(org.mockito.kotlin.any())).thenReturn("")
+        whenever(cache.wiFiIpAddress).thenReturn("")
+    }
 
     @After
     fun tearDown() {
@@ -98,6 +111,7 @@ class TransformerTest {
         // validate
         assertThat(actual).isEqualTo(expected)
         verify(cache).wifiInfo
+        verify(cache).wiFiIpAddress
         verifyWiFiInfo()
     }
 
@@ -115,14 +129,123 @@ class TransformerTest {
     @Test
     fun transformWifiInfoNotConnected() {
         // setup
-        doReturn(wifiInfo).whenever(cache).wifiInfo
-        doReturn(-1).whenever(wifiInfo).networkId
+        val notConnected: WifiInfo = mock()
+        doReturn(-1).whenever(notConnected).networkId
+        doReturn("<unknown ssid>").whenever(notConnected).ssid
+        doReturn("02:00:00:00:00:00").whenever(notConnected).bssid
+        doReturn(notConnected).whenever(cache).wifiInfo
         // execute
         val actual = fixture.transformWifiInfo()
         // validate
         assertThat(actual).isEqualTo(WiFiConnection.EMPTY)
-        verify(wifiInfo).networkId
+        verify(notConnected).networkId
+        verify(notConnected).ssid
+        verify(notConnected).bssid
         verify(cache).wifiInfo
+    }
+
+    @Test
+    fun transformWifiInfoConnectedOnAndroid12Plus() {
+        // setup
+        val android12WifiInfo: WifiInfo = mock()
+        val expected = WiFiConnection(WiFiIdentifier(SSID_1, BSSID_1), IP_ADDRESS, LINK_SPEED)
+        doReturn(-1).whenever(android12WifiInfo).networkId
+        doReturn(SSID_1).whenever(android12WifiInfo).ssid
+        doReturn(BSSID_1).whenever(android12WifiInfo).bssid
+        doReturn(IP_ADDRESS_VALUE).whenever(android12WifiInfo).ipV4Address()
+        doReturn(LINK_SPEED).whenever(android12WifiInfo).linkSpeed
+        doReturn(android12WifiInfo).whenever(cache).wifiInfo
+        // execute
+        val actual = fixture.transformWifiInfo()
+        // validate
+        assertThat(actual).isEqualTo(expected)
+        verify(android12WifiInfo).networkId
+        verify(android12WifiInfo).ssid
+        verify(android12WifiInfo).bssid
+        verify(android12WifiInfo).ipV4Address()
+        verify(android12WifiInfo).linkSpeed
+        verify(cache).wifiInfo
+        verify(cache).wiFiIpAddress
+    }
+
+    @Test
+    fun transformWifiInfoUsesCacheIpAddress() {
+        // setup
+        val expected = WiFiConnection(WiFiIdentifier(SSID_1, BSSID_1), "192.168.1.99", LINK_SPEED)
+        doReturn(wifiInfo).whenever(cache).wifiInfo
+        doReturn("192.168.1.99").whenever(cache).wiFiIpAddress
+        // execute
+        val actual = fixture.transformWifiInfo()
+        // validate
+        assertThat(actual).isEqualTo(expected)
+        verify(cache).wifiInfo
+        verify(cache).wiFiIpAddress
+        verify(wifiInfo).networkId
+        verify(wifiInfo).ssid
+        verify(wifiInfo).bssid
+        verify(wifiInfo).linkSpeed
+    }
+
+    @Test
+    fun transformWifiInfoNotConnectedWithAllZerosBssidAndEmptySsid() {
+        val notConnected: WifiInfo = mock()
+        doReturn(-1).whenever(notConnected).networkId
+        doReturn("").whenever(notConnected).ssid
+        doReturn("00:00:00:00:00:00").whenever(notConnected).bssid
+        doReturn(notConnected).whenever(cache).wifiInfo
+
+        val actual = fixture.transformWifiInfo()
+
+        assertThat(actual).isEqualTo(WiFiConnection.EMPTY)
+        verify(notConnected).networkId
+        verify(notConnected).ssid
+        verify(notConnected).bssid
+        verify(cache).wifiInfo
+    }
+
+    @Test
+    fun transformWifiInfoConnectedWhenOnlyBssidIsValid() {
+        val info: WifiInfo = mock()
+        doReturn(-1).whenever(info).networkId
+        doReturn("<unknown ssid>").whenever(info).ssid
+        doReturn(BSSID_1).whenever(info).bssid
+        doReturn(IP_ADDRESS_VALUE).whenever(info).ipV4Address()
+        doReturn(LINK_SPEED).whenever(info).linkSpeed
+        doReturn(info).whenever(cache).wifiInfo
+
+        val actual = fixture.transformWifiInfo()
+
+        assertThat(actual).isEqualTo(WiFiConnection(WiFiIdentifier("<unknown ssid>", BSSID_1), IP_ADDRESS, LINK_SPEED))
+        verify(info).networkId
+        verify(info).ssid
+        verify(info).bssid
+        verify(info).ipV4Address()
+        verify(info).linkSpeed
+        verify(cache).wifiInfo
+        verify(cache).wiFiIpAddress
+    }
+
+    @Test
+    fun transformWifiInfoConnectedWhenOnlyNetworkIdIsValid() {
+        val info: WifiInfo = mock()
+        doReturn(7).whenever(info).networkId
+        doReturn("").whenever(info).ssid
+        doReturn("02:00:00:00:00:00").whenever(info).bssid
+        doReturn(IP_ADDRESS_VALUE).whenever(info).ipV4Address()
+        doReturn(LINK_SPEED).whenever(info).linkSpeed
+        doReturn(info).whenever(cache).wifiInfo
+        doReturn(null).whenever(cache).wiFiIpAddress
+
+        val actual = fixture.transformWifiInfo()
+
+        assertThat(actual).isEqualTo(WiFiConnection(WiFiIdentifier("", "02:00:00:00:00:00"), IP_ADDRESS, LINK_SPEED))
+        verify(info).networkId
+        verify(info).ssid
+        verify(info).bssid
+        verify(info).ipV4Address()
+        verify(info).linkSpeed
+        verify(cache).wifiInfo
+        verify(cache).wiFiIpAddress
     }
 
     @Test
@@ -162,6 +285,7 @@ class TransformerTest {
         assertThat(actual.wiFiDetails).hasSize(cacheResults.size)
         verifyWiFiInfo()
         verify(cache).wifiInfo
+        verify(cache).wiFiIpAddress
         verify(cache).scanResults()
     }
 

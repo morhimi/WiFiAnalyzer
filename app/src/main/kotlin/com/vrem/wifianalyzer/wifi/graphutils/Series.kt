@@ -18,12 +18,12 @@
 package com.vrem.wifianalyzer.wifi.graphutils
 
 import android.graphics.Color
-import com.vrem.annotation.OpenClass
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.model.WiFiIdentifier
 import com.vrem.wifianalyzer.wifi.model.WiFiSecurity
 import com.vrem.wifianalyzer.wifi.model.WiFiSignal
 import com.vrem.wifianalyzer.wifi.model.WiFiWidth
+import java.util.AbstractMap.SimpleEntry
 
 private val TRANSPARENT_COLOR =
     GraphColor(
@@ -50,27 +50,30 @@ data class DataPoint(
 }
 
 class SeriesData(
+    var wiFiDetail: WiFiDetail = PLACEHOLDER_DETAIL,
     dataPoints: List<DataPoint> = emptyList(),
     var graphColor: GraphColor = GraphColor(0, 0),
     var title: String = "",
     var connected: Boolean = false,
     var drawBackground: Boolean = false,
 ) {
-    val dataPoints: List<DataPoint>
-        field = ArrayDeque(dataPoints)
+    constructor(dataPoints: List<DataPoint>) : this(PLACEHOLDER_DETAIL, dataPoints)
+
+    private val _dataPoints: ArrayDeque<DataPoint> = ArrayDeque(dataPoints)
+    val dataPoints: List<DataPoint> get() = _dataPoints
 
     fun replaceAll(points: List<DataPoint>) {
-        dataPoints.clear()
-        dataPoints.addAll(points)
+        _dataPoints.clear()
+        _dataPoints.addAll(points)
     }
 
     fun append(
         point: DataPoint,
         maxSize: Int,
     ) {
-        dataPoints.addLast(point)
-        if (dataPoints.size > maxSize) {
-            dataPoints.removeFirst()
+        _dataPoints.addLast(point)
+        if (_dataPoints.size > maxSize) {
+            _dataPoints.removeFirst()
         }
     }
 
@@ -87,35 +90,44 @@ class SeriesData(
 
 fun List<SeriesData>.toCoordinates(): List<Coordinates> = map { it.toCoordinates() }
 
-@OpenClass
 class SeriesCache(
     placeholder: List<DataPoint>,
 ) {
-    private val cache: MutableMap<WiFiDetail, SeriesData> =
+    private val cache: MutableMap<WiFiIdentifier, SeriesEntry> =
         linkedMapOf(
-            PLACEHOLDER_DETAIL to SeriesData(placeholder, TRANSPARENT_COLOR),
+            PLACEHOLDER_DETAIL.wiFiIdentifier to
+                SimpleEntry(
+                    PLACEHOLDER_DETAIL,
+                    SeriesData(PLACEHOLDER_DETAIL, placeholder, TRANSPARENT_COLOR),
+                ),
         )
 
-    fun difference(series: Set<WiFiDetail>): List<WiFiDetail> =
-        cache.keys.filterNot { it == PLACEHOLDER_DETAIL || it in series }
+    fun difference(series: Set<WiFiDetail>): List<WiFiDetail> {
+        val seen = series.mapTo(mutableSetOf()) { it.wiFiIdentifier }
+        return cache.entries
+            .filterNot { it.key == PLACEHOLDER_DETAIL.wiFiIdentifier || it.key in seen }
+            .map { it.value.key }
+    }
 
     fun remove(series: List<WiFiDetail>): List<SeriesData> =
-        series.filterNot { it == PLACEHOLDER_DETAIL }.mapNotNull { cache.remove(it) }
+        series
+            .filterNot { it.wiFiIdentifier == PLACEHOLDER_DETAIL.wiFiIdentifier }
+            .mapNotNull { cache.remove(it.wiFiIdentifier)?.value }
 
-    operator fun contains(wiFiDetail: WiFiDetail): Boolean = cache.containsKey(wiFiDetail)
+    operator fun contains(wiFiDetail: WiFiDetail): Boolean = cache.containsKey(wiFiDetail.wiFiIdentifier)
 
-    operator fun get(wiFiDetail: WiFiDetail): SeriesData? = cache[wiFiDetail]
+    operator fun get(wiFiDetail: WiFiDetail): SeriesData? = cache[wiFiDetail.wiFiIdentifier]?.value
 
     fun put(
         wiFiDetail: WiFiDetail,
         seriesData: SeriesData,
-    ) = cache.put(wiFiDetail, seriesData)
+    ): SeriesData? = cache.put(wiFiDetail.wiFiIdentifier, SimpleEntry(wiFiDetail, seriesData))?.value
 
-    fun data(): List<SeriesData> = cache.values.toList()
+    fun data(): List<SeriesData> = cache.values.map { it.value }
 
-    fun populatedData(): List<SeriesData> = cache.values.filter { it.dataPoints.isNotEmpty() }
+    fun populatedData(): List<SeriesData> = cache.values.map { it.value }.filter { it.dataPoints.isNotEmpty() }
 
-    fun entries(): List<SeriesEntry> = cache.entries.toList()
+    fun entries(): List<SeriesEntry> = cache.values.toList()
 
-    fun populatedEntries(): List<SeriesEntry> = cache.entries.filter { it.value.dataPoints.isNotEmpty() }
+    fun populatedEntries(): List<SeriesEntry> = cache.values.filter { it.value.dataPoints.isNotEmpty() }
 }

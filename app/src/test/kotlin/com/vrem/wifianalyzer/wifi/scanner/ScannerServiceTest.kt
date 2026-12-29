@@ -17,10 +17,12 @@
  */
 package com.vrem.wifianalyzer.wifi.scanner
 
-import android.os.Handler
-import com.vrem.wifianalyzer.MainActivity
+import android.content.Context
+import com.vrem.wifianalyzer.permission.PermissionService
 import com.vrem.wifianalyzer.settings.Settings
+import com.vrem.wifianalyzer.vendor.model.VendorService
 import com.vrem.wifianalyzer.wifi.manager.WiFiManagerWrapper
+import com.vrem.wifianalyzer.wifi.model.ApAliasService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
@@ -29,23 +31,35 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 
 class ScannerServiceTest {
     private val wiFiManagerWrapper: WiFiManagerWrapper = mock()
-    private val mainActivity: MainActivity = mock()
-    private val handler: Handler = mock()
+    private val context: Context = mock()
+    private val permissionService: PermissionService = mock()
     private val settings: Settings = mock()
+    private val apAliasService: ApAliasService = mock()
+    private val vendorService: VendorService = mock()
 
     @After
     fun tearDown() {
         verifyNoMoreInteractions(wiFiManagerWrapper)
-        verifyNoMoreInteractions(mainActivity)
-        verifyNoMoreInteractions(handler)
+        verifyNoMoreInteractions(context)
+        verifyNoMoreInteractions(permissionService)
         verifyNoMoreInteractions(settings)
+        verifyNoMoreInteractions(apAliasService)
+        verifyNoMoreInteractions(vendorService)
     }
 
     @Test
     fun makeScannerService() {
-        // setup
         // execute
-        val actual = makeScannerService(mainActivity, wiFiManagerWrapper, handler, settings) as Scanner
+        val actual =
+            makeScannerService(
+                context,
+                wiFiManagerWrapper,
+                permissionService,
+                settings,
+                apAliasService,
+                vendorService,
+            ) as Scanner
+
         // validate
         assertThat(actual.wiFiManagerWrapper).isEqualTo(wiFiManagerWrapper)
         assertThat(actual.settings).isEqualTo(settings)
@@ -54,5 +68,25 @@ class ScannerServiceTest {
         assertThat(actual.scannerCallback).isNotNull()
         assertThat(actual.scanResultsReceiver).isNotNull()
         assertThat(actual.running()).isFalse
+    }
+
+    @Test
+    fun makeScannerServiceWithConnectivityManager() {
+        val connectivityManager: android.net.ConnectivityManager = mock()
+        // execute
+        val actual =
+            makeScannerService(
+                context,
+                wiFiManagerWrapper,
+                permissionService,
+                settings,
+                apAliasService,
+                vendorService,
+                connectivityManager,
+            ) as Scanner
+
+        // validate
+        assertThat(actual.wiFiConnectionCallback).isNotNull()
+        verifyNoMoreInteractions(connectivityManager)
     }
 }

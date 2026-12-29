@@ -20,19 +20,32 @@ package com.vrem.util
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager.PackageInfoFlags
-import android.content.res.Configuration
-import android.content.res.Resources
 import android.net.wifi.ScanResult
 import android.os.Build
 import androidx.annotation.RequiresApi
-import java.util.Locale
+import java.util.concurrent.TimeUnit
 
-fun Context.createContext(newLocale: Locale): Context {
-    val resources: Resources = resources
-    val configuration: Configuration = resources.configuration
-    configuration.setLocale(newLocale)
-    return createConfigurationContext(configuration)
-}
+fun Process.waitForCompat(
+    timeout: Long,
+    unit: TimeUnit,
+): Boolean =
+    if (buildMinVersionO()) {
+        waitForAndroidO(timeout, unit)
+    } else {
+        waitFor() == 0
+    }
+
+@RequiresApi(Build.VERSION_CODES.O)
+private fun Process.waitForAndroidO(
+    timeout: Long,
+    unit: TimeUnit,
+): Boolean =
+    if (waitFor(timeout, unit)) {
+        exitValue() == 0
+    } else {
+        destroyForcibly()
+        false
+    }
 
 fun Context.packageInfo(): PackageInfo =
     if (buildMinVersionT()) {

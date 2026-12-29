@@ -23,7 +23,6 @@ import com.vrem.wifianalyzer.wifi.manager.WiFiManagerWrapper
 import com.vrem.wifianalyzer.wifi.model.WiFiData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -35,27 +34,22 @@ import org.mockito.kotlin.whenever
 class ScannerTest {
     private val settings: Settings = mock()
     private val wiFiManagerWrapper: WiFiManagerWrapper = mock()
-    private val updateNotifier1: UpdateNotifier = mock()
-    private val updateNotifier2: UpdateNotifier = mock()
-    private val updateNotifier3: UpdateNotifier = mock()
     private val transformer: Transformer = mock()
     private val scanResultsReceiver: ScanResultsReceiver = mock()
     private val scannerCallback: ScannerCallback = mock()
     private val permissionService: PermissionService = mock()
     private val wiFiData: WiFiData = mock()
     private val periodicScan: PeriodicScan = mock()
-    private val fixture = Scanner(wiFiManagerWrapper, settings, permissionService, transformer)
-
-    @Before
-    fun setUp() {
-        fixture.periodicScan = periodicScan
-        fixture.scanResultsReceiver = scanResultsReceiver
-        fixture.scannerCallback = scannerCallback
-
-        fixture.register(updateNotifier1)
-        fixture.register(updateNotifier2)
-        fixture.register(updateNotifier3)
-    }
+    private val fixture =
+        Scanner(
+            wiFiManagerWrapper = wiFiManagerWrapper,
+            settings = settings,
+            permissionService = permissionService,
+            transformer = transformer,
+            scanResultsReceiver = scanResultsReceiver,
+            scannerCallback = scannerCallback,
+            periodicScan = periodicScan,
+        )
 
     @After
     fun tearDown() {
@@ -75,7 +69,6 @@ class ScannerTest {
         // execute
         fixture.stop()
         // validate
-        assertThat(fixture.registered()).isEqualTo(0)
         verify(settings).wiFiOffOnExit()
         verify(wiFiManagerWrapper, never()).disableWiFi()
         verify(periodicScan).stop()
@@ -89,7 +82,6 @@ class ScannerTest {
         // execute
         fixture.stop()
         // validate
-        assertThat(fixture.registered()).isEqualTo(0)
         verify(wiFiManagerWrapper).disableWiFi()
         verify(periodicScan).stop()
         verify(scanResultsReceiver).unregister()
@@ -125,26 +117,6 @@ class ScannerTest {
     }
 
     @Test
-    fun register() {
-        // setup
-        assertThat(fixture.registered()).isEqualTo(3)
-        // execute
-        fixture.register(updateNotifier2)
-        // validate
-        assertThat(fixture.registered()).isEqualTo(4)
-    }
-
-    @Test
-    fun unregister() {
-        // setup
-        assertThat(fixture.registered()).isEqualTo(3)
-        // execute
-        fixture.unregister(updateNotifier2)
-        // validate
-        assertThat(fixture.registered()).isEqualTo(2)
-    }
-
-    @Test
     fun update() {
         // setup
         whenever(transformer.transformToWiFiData()).thenReturn(wiFiData)
@@ -153,13 +125,13 @@ class ScannerTest {
         fixture.update()
         // validate
         assertThat(fixture.wiFiData()).isEqualTo(wiFiData)
+        assertThat(fixture.wiFiDataFlow.value).isEqualTo(wiFiData)
         verify(wiFiManagerWrapper).enableWiFi()
         verify(permissionService).enabled()
         verify(scanResultsReceiver).register()
         verify(wiFiManagerWrapper).startScan()
         verify(scannerCallback).onSuccess()
         verify(transformer).transformToWiFiData()
-        verifyUpdateNotifier(1)
     }
 
     @Test
@@ -179,7 +151,6 @@ class ScannerTest {
         verify(wiFiManagerWrapper, times(expected)).startScan()
         verify(scannerCallback).onSuccess()
         verify(transformer, times(expected)).transformToWiFiData()
-        verifyUpdateNotifier(expected)
     }
 
     @Test
@@ -196,25 +167,137 @@ class ScannerTest {
         verify(wiFiManagerWrapper, never()).startScan()
         verify(scannerCallback, never()).onSuccess()
         verify(transformer).transformToWiFiData()
-        verifyUpdateNotifier(1)
+    }
+
+    @Test
+    fun updateRefreshesCacheWiFiInfoWhenCacheProvided() {
+        val cache: Cache = mock()
+        val wifiInfo: android.net.wifi.WifiInfo = mock()
+        val scanner =
+            Scanner(
+                wiFiManagerWrapper = wiFiManagerWrapper,
+                settings = settings,
+                permissionService = permissionService,
+                transformer = transformer,
+                cache = cache,
+                scanResultsReceiver = scanResultsReceiver,
+                scannerCallback = scannerCallback,
+                periodicScan = periodicScan,
+            )
+        whenever(transformer.transformToWiFiData()).thenReturn(wiFiData)
+        whenever(permissionService.enabled()).thenReturn(true)
+        whenever(wiFiManagerWrapper.wiFiInfo()).thenReturn(wifiInfo)
+        whenever(wiFiManagerWrapper.wiFiIpAddress()).thenReturn("192.168.1.1")
+
+        scanner.update()
+
+        verify(cache).wifiInfo = wifiInfo
+        verify(cache).wiFiIpAddress = "192.168.1.1"
+        verify(wiFiManagerWrapper).enableWiFi()
+        verify(permissionService).enabled()
+        verify(scanResultsReceiver).register()
+        verify(wiFiManagerWrapper).startScan()
+        verify(scannerCallback).onSuccess()
+        verify(wiFiManagerWrapper).wiFiInfo()
+        verify(wiFiManagerWrapper).wiFiIpAddress()
+        verify(transformer).transformToWiFiData()
+        verifyNoMoreInteractions(cache)
+    }
+
+    @Test
+    fun onConnectionChangedRefreshesCacheAndEmitsWiFiData() {
+        val cache: Cache = mock()
+        val wifiInfo: android.net.wifi.WifiInfo = mock()
+        val wiFiConnectionCallback: WiFiConnectionCallback = mock()
+        val scanner =
+            Scanner(
+                wiFiManagerWrapper = wiFiManagerWrapper,
+                settings = settings,
+                permissionService = permissionService,
+                transformer = transformer,
+                cache = cache,
+                scanResultsReceiver = scanResultsReceiver,
+                scannerCallback = scannerCallback,
+                periodicScan = periodicScan,
+                wiFiConnectionCallback = wiFiConnectionCallback,
+            )
+        whenever(transformer.transformToWiFiData()).thenReturn(wiFiData)
+        whenever(wiFiManagerWrapper.wiFiInfo()).thenReturn(wifiInfo)
+        whenever(wiFiManagerWrapper.wiFiIpAddress()).thenReturn("192.168.1.20")
+
+        scanner.onConnectionChanged()
+
+        assertThat(scanner.wiFiDataFlow.value).isEqualTo(wiFiData)
+        verify(cache).wifiInfo = wifiInfo
+        verify(cache).wiFiIpAddress = "192.168.1.20"
+        verify(wiFiManagerWrapper).wiFiInfo()
+        verify(wiFiManagerWrapper).wiFiIpAddress()
+        verify(transformer).transformToWiFiData()
+        verifyNoMoreInteractions(cache)
+    }
+
+    @Test
+    fun wiFiConnectionCallbackRegisteredOnResumeAndUnregisteredOnPauseAndStop() {
+        val wiFiConnectionCallback: WiFiConnectionCallback = mock()
+        val scanner =
+            Scanner(
+                wiFiManagerWrapper = wiFiManagerWrapper,
+                settings = settings,
+                permissionService = permissionService,
+                transformer = transformer,
+                scanResultsReceiver = scanResultsReceiver,
+                scannerCallback = scannerCallback,
+                periodicScan = periodicScan,
+                wiFiConnectionCallback = wiFiConnectionCallback,
+            )
+        whenever(settings.wiFiOffOnExit()).thenReturn(false)
+        whenever(permissionService.enabled()).thenReturn(true)
+        whenever(transformer.transformToWiFiData()).thenReturn(wiFiData)
+
+        scanner.resume()
+        verify(wiFiConnectionCallback).register()
+        verify(periodicScan).start()
+
+        scanner.resumeWithDelay()
+        verify(wiFiConnectionCallback, times(2)).register()
+        verify(periodicScan).startWithDelay()
+
+        scanner.update()
+        verify(wiFiConnectionCallback, times(3)).register()
+        verify(permissionService).enabled()
+        verify(wiFiManagerWrapper).enableWiFi()
+        verify(scanResultsReceiver).register()
+        verify(wiFiManagerWrapper).startScan()
+        verify(scannerCallback).onSuccess()
+        verify(transformer).transformToWiFiData()
+
+        scanner.pause()
+        verify(wiFiConnectionCallback).unregister()
+        verify(periodicScan).stop()
+        verify(scanResultsReceiver).unregister()
+
+        scanner.stop()
+        verify(wiFiConnectionCallback, times(2)).unregister()
+        verify(periodicScan, times(2)).stop()
+        verify(scanResultsReceiver, times(2)).unregister()
+        verify(settings).wiFiOffOnExit()
     }
 
     @Test
     fun toggleWhenRunning() {
         // setup
-        fixture.periodicScan = periodicScan
         whenever(periodicScan.running).thenReturn(true)
         // execute
         fixture.toggle()
         // validate
         verify(periodicScan).running
         verify(periodicScan).stop()
+        verify(scanResultsReceiver).unregister()
     }
 
     @Test
     fun toggleWhenNotRunning() {
         // setup
-        fixture.periodicScan = periodicScan
         whenever(periodicScan.running).thenReturn(false)
         // execute
         fixture.toggle()
@@ -229,11 +312,5 @@ class ScannerTest {
         fixture.resumeWithDelay()
         // validate
         verify(periodicScan).startWithDelay()
-    }
-
-    private fun verifyUpdateNotifier(expected: Int) {
-        verify(updateNotifier1, times(expected)).update(wiFiData)
-        verify(updateNotifier2, times(expected)).update(wiFiData)
-        verify(updateNotifier3, times(expected)).update(wiFiData)
     }
 }

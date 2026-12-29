@@ -17,11 +17,10 @@
  */
 package com.vrem.wifianalyzer.wifi.channelgraph
 
+import android.content.Context
 import android.os.Build
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.vrem.wifianalyzer.MainContext
-import com.vrem.wifianalyzer.RobolectricUtil
-import com.vrem.wifianalyzer.settings.ThemeStyle
 import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -31,21 +30,37 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class ChannelGraphFactoryTest {
-    private val mainActivity = RobolectricUtil.INSTANCE.activity
-
-    @Test
-    fun makeGraph() {
-        // Act
-        val actual = makeGraph(MainContext.INSTANCE, 10, ThemeStyle.DARK, WiFiBand.GHZ2, false)
-        // Assert
-        assertThat(actual).isNotNull()
-    }
+    private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
     fun makeGraphWrapper() {
         // Act
+        val actual = makeGraphWrapper(WiFiBand.GHZ2, context)
+        // Assert
+        assertThat(actual).isNotNull
+    }
+
+    @Test
+    fun makeGraphWrapperWithoutContext() {
+        // Act
         val actual = makeGraphWrapper(WiFiBand.GHZ2)
         // Assert
-        assertThat(actual).isNotNull()
+        assertThat(actual).isNotNull
+    }
+
+    @Test
+    fun makeChannelGraph() {
+        // Act
+        val actual = ChannelGraph(WiFiBand.GHZ2, context)
+        // Assert
+        assertThat(actual).isNotNull
+    }
+
+    @Test
+    fun makeChannelGraphWithoutContext() {
+        // Act
+        val actual = ChannelGraph(WiFiBand.GHZ2)
+        // Assert
+        assertThat(actual).isNotNull
     }
 }

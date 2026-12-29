@@ -17,6 +17,11 @@
  */
 package com.vrem.wifianalyzer.wifi.manager
 
+import android.net.ConnectivityManager
+import android.net.LinkAddress
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
@@ -30,17 +35,21 @@ import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import java.net.Inet4Address
+import java.net.Inet6Address
 
 class WiFiManagerWrapperTest {
     private val wifiManager: WifiManager = mock()
     private val wiFiSwitch: WiFiSwitch = mock()
+    private val connectivityManager: ConnectivityManager = mock()
     private val wifiInfo: WifiInfo = mock()
-    private val fixture = spy(WiFiManagerWrapper(wifiManager, wiFiSwitch))
+    private val fixture = spy(WiFiManagerWrapper(wifiManager, wiFiSwitch, connectivityManager))
 
     @After
     fun tearDown() {
         verifyNoMoreInteractions(wifiManager)
         verifyNoMoreInteractions(wiFiSwitch)
+        verifyNoMoreInteractions(connectivityManager)
     }
 
     @Test
@@ -225,14 +234,142 @@ class WiFiManagerWrapperTest {
     }
 
     @Test
-    fun wiFiInfo() {
+    fun wiFiInfoLegacyWhenBelowAndroidS() {
         // setup
+        doReturn(false).whenever(fixture).minVersionS()
         whenever(wifiManager.connectionInfo).thenReturn(wifiInfo)
         // execute
         val actual = fixture.wiFiInfo()
         // validate
         assertThat(actual).isSameAs(wifiInfo)
         verify(wifiManager).connectionInfo
+        verify(fixture).minVersionS()
+    }
+
+    @Test
+    fun wiFiInfoOnAndroidSWithValidTransportInfo() {
+        // setup
+        val network: Network = mock()
+        val networkCapabilities: NetworkCapabilities = mock()
+        val transportWifiInfo: WifiInfo = mock()
+        doReturn(true).whenever(fixture).minVersionS()
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(networkCapabilities)
+        whenever(networkCapabilities.transportInfo).thenReturn(transportWifiInfo)
+        whenever(transportWifiInfo.ssid).thenReturn("\"TransportSSID\"")
+        // execute
+        val actual = fixture.wiFiInfo()
+        // validate
+        assertThat(actual).isSameAs(transportWifiInfo)
+        verify(wifiManager, never()).connectionInfo
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(networkCapabilities).transportInfo
+        verify(transportWifiInfo).ssid
+        verify(fixture).minVersionS()
+    }
+
+    @Test
+    fun wiFiInfoOnAndroidSFallsBackToLegacyWhenTransportInfoRedacted() {
+        // setup
+        val network: Network = mock()
+        val networkCapabilities: NetworkCapabilities = mock()
+        val transportWifiInfo: WifiInfo = mock()
+        doReturn(true).whenever(fixture).minVersionS()
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(networkCapabilities)
+        whenever(networkCapabilities.transportInfo).thenReturn(transportWifiInfo)
+        whenever(transportWifiInfo.ssid).thenReturn("<unknown ssid>")
+        whenever(transportWifiInfo.bssid).thenReturn("02:00:00:00:00:00")
+        whenever(wifiInfo.ssid).thenReturn("LegacySSID")
+        whenever(wifiManager.connectionInfo).thenReturn(wifiInfo)
+        // execute
+        val actual = fixture.wiFiInfo()
+        // validate
+        assertThat(actual).isSameAs(wifiInfo)
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(networkCapabilities).transportInfo
+        verify(transportWifiInfo).ssid
+        verify(transportWifiInfo).bssid
+        verify(wifiManager).connectionInfo
+        verify(wifiInfo).ssid
+        verify(fixture).minVersionS()
+    }
+
+    @Test
+    fun wiFiInfoOnAndroidSFallsBackToLegacyWhenConnectivityTransportInfoNull() {
+        // setup
+        val network: Network = mock()
+        val networkCapabilities: NetworkCapabilities = mock()
+        doReturn(true).whenever(fixture).minVersionS()
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(networkCapabilities)
+        whenever(networkCapabilities.transportInfo).thenReturn(null)
+        whenever(wifiManager.connectionInfo).thenReturn(wifiInfo)
+        // execute
+        val actual = fixture.wiFiInfo()
+        // validate
+        assertThat(actual).isSameAs(wifiInfo)
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(networkCapabilities).transportInfo
+        verify(wifiManager).connectionInfo
+        verify(fixture).minVersionS()
+    }
+
+    @Test
+    fun wiFiInfoOnAndroidSWhenActiveNetworkIsNullFallsBackToConnectionInfo() {
+        // setup
+        doReturn(true).whenever(fixture).minVersionS()
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+        whenever(connectivityManager.activeNetwork).thenReturn(null)
+        // execute
+        val actual = fixture.wiFiInfo()
+        // validate
+        assertThat(actual).isNull()
+        verify(wifiManager).connectionInfo
+        verify(connectivityManager).activeNetwork
+        verify(fixture).minVersionS()
+    }
+
+    @Test
+    fun wiFiInfoOnAndroidSWhenCapabilitiesNullFallsBackToConnectionInfo() {
+        // setup
+        val network: Network = mock()
+        doReturn(true).whenever(fixture).minVersionS()
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(null)
+        // execute
+        val actual = fixture.wiFiInfo()
+        // validate
+        assertThat(actual).isNull()
+        verify(wifiManager).connectionInfo
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(fixture).minVersionS()
+    }
+
+    @Test
+    fun wiFiInfoOnAndroidSWhenTransportInfoNullFallsBackToConnectionInfo() {
+        // setup
+        val network: Network = mock()
+        val networkCapabilities: NetworkCapabilities = mock()
+        doReturn(true).whenever(fixture).minVersionS()
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(networkCapabilities)
+        whenever(networkCapabilities.transportInfo).thenReturn(null)
+        // execute
+        val actual = fixture.wiFiInfo()
+        // validate
+        assertThat(actual).isNull()
+        verify(wifiManager).connectionInfo
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(networkCapabilities).transportInfo
+        verify(fixture).minVersionS()
     }
 
     @Test
@@ -243,6 +380,20 @@ class WiFiManagerWrapperTest {
         val actual = fixture.wiFiInfo()
         // validate
         assertThat(actual).isNull()
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiInfoWhenConnectivityManagerIsNull() {
+        // setup
+        val localFixture = spy(WiFiManagerWrapper(wifiManager, wiFiSwitch, null))
+        doReturn(true).whenever(localFixture).minVersionS()
+        whenever(wifiInfo.ssid).thenReturn("TestSSID")
+        whenever(wifiManager.connectionInfo).thenReturn(wifiInfo)
+        // execute
+        val actual = localFixture.wiFiInfo()
+        // validate
+        assertThat(actual).isSameAs(wifiInfo)
         verify(wifiManager).connectionInfo
     }
 
@@ -305,5 +456,200 @@ class WiFiManagerWrapperTest {
         assertThat(actual).isTrue
         verify(wifiManager).isScanThrottleEnabled
         verify(fixture).minVersionR()
+    }
+
+    @Test
+    fun minVersionR() {
+        val actual = WiFiManagerWrapper(wifiManager, wiFiSwitch, connectivityManager).minVersionR()
+        assertThat(actual).isNotNull()
+    }
+
+    @Test
+    fun minVersionS() {
+        val actual = WiFiManagerWrapper(wifiManager, wiFiSwitch, connectivityManager).minVersionS()
+        assertThat(actual).isNotNull()
+    }
+
+    @Test
+    fun wiFiIpAddressWithActiveWiFiNetwork() {
+        // setup
+        val network: Network = mock()
+        val capabilities: NetworkCapabilities = mock()
+        val linkProperties: LinkProperties = mock()
+        val linkAddress: LinkAddress = mock()
+        val inet4Address: Inet4Address = mock()
+        whenever(inet4Address.isLoopbackAddress).thenReturn(false)
+        whenever(inet4Address.hostAddress).thenReturn("192.168.1.50")
+        whenever(linkAddress.address).thenReturn(inet4Address)
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(capabilities)
+        whenever(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)).thenReturn(true)
+        whenever(connectivityManager.getLinkProperties(network)).thenReturn(linkProperties)
+        whenever(linkProperties.linkAddresses).thenReturn(listOf(linkAddress))
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEqualTo("192.168.1.50")
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(capabilities).hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        verify(connectivityManager).getLinkProperties(network)
+    }
+
+    @Test
+    fun wiFiIpAddressWhenNonWiFiTransportFallsBackToLegacy() {
+        // setup
+        val network: Network = mock()
+        val capabilities: NetworkCapabilities = mock()
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(capabilities)
+        whenever(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)).thenReturn(false)
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(capabilities).hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiIpAddressWhenActiveNetworkIsNullFallsBackToLegacy() {
+        // setup
+        whenever(connectivityManager.activeNetwork).thenReturn(null)
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(connectivityManager).activeNetwork
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiIpAddressWhenConnectivityManagerIsNull() {
+        // setup
+        val nullFixture = WiFiManagerWrapper(wifiManager, wiFiSwitch, null)
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+
+        // execute
+        val actual = nullFixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiIpAddressWhenExceptionThrownReturnsEmpty() {
+        // setup
+        whenever(connectivityManager.activeNetwork).thenThrow(RuntimeException())
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(connectivityManager).activeNetwork
+    }
+
+    @Test
+    fun wiFiIpAddressWhenCapabilitiesIsNullFallsBackToLegacy() {
+        // setup
+        val network: Network = mock()
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(null)
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiIpAddressWhenLinkPropertiesIsNullFallsBackToLegacy() {
+        // setup
+        val network: Network = mock()
+        val capabilities: NetworkCapabilities = mock()
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(capabilities)
+        whenever(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)).thenReturn(true)
+        whenever(connectivityManager.getLinkProperties(network)).thenReturn(null)
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(capabilities).hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        verify(connectivityManager).getLinkProperties(network)
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiIpAddressWithIpv6AndLoopbackIgnoresThemAndFallsBackToLegacy() {
+        // setup
+        val network: Network = mock()
+        val capabilities: NetworkCapabilities = mock()
+        val linkProperties: LinkProperties = mock()
+        val linkAddressIpv6: LinkAddress = mock()
+        val linkAddressLoopback: LinkAddress = mock()
+        val inet6Address: Inet6Address = mock()
+        val loopbackAddress: Inet4Address = mock()
+        whenever(loopbackAddress.isLoopbackAddress).thenReturn(true)
+        whenever(linkAddressIpv6.address).thenReturn(inet6Address)
+        whenever(linkAddressLoopback.address).thenReturn(loopbackAddress)
+        whenever(connectivityManager.activeNetwork).thenReturn(network)
+        whenever(connectivityManager.getNetworkCapabilities(network)).thenReturn(capabilities)
+        whenever(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)).thenReturn(true)
+        whenever(connectivityManager.getLinkProperties(network)).thenReturn(linkProperties)
+        whenever(linkProperties.linkAddresses).thenReturn(listOf(linkAddressIpv6, linkAddressLoopback))
+        whenever(wifiManager.connectionInfo).thenReturn(null)
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEmpty()
+        verify(connectivityManager).activeNetwork
+        verify(connectivityManager).getNetworkCapabilities(network)
+        verify(capabilities).hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        verify(connectivityManager).getLinkProperties(network)
+        verify(wifiManager).connectionInfo
+    }
+
+    @Test
+    fun wiFiIpAddressWhenLegacyProvidesValidIp() {
+        // setup
+        whenever(connectivityManager.activeNetwork).thenReturn(null)
+        @Suppress("DEPRECATION")
+        whenever(wifiInfo.ipAddress).thenReturn(0x0101a8c0)
+        whenever(wifiManager.connectionInfo).thenReturn(wifiInfo)
+
+        // execute
+        val actual = fixture.wiFiIpAddress()
+
+        // validate
+        assertThat(actual).isEqualTo("192.168.1.1")
+        verify(connectivityManager).activeNetwork
+        verify(wifiManager).connectionInfo
+        @Suppress("DEPRECATION")
+        verify(wifiInfo).ipAddress
     }
 }

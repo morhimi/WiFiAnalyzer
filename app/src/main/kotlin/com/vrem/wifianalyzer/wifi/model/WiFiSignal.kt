@@ -45,7 +45,7 @@ data class WiFiSignal(
     val primaryFrequency: Int = 0,
     val centerFrequency: Int = 0,
     val wiFiWidth: WiFiWidth = WiFiWidth.MHZ_20,
-    val level: Int = 0,
+    val level: Int = -100,
     val extra: WiFiSignalExtra = WiFiSignalExtra.EMPTY,
 ) {
     val wiFiBand: WiFiBand = WiFiBand.find(primaryFrequency)
@@ -79,16 +79,6 @@ data class WiFiSignal(
         val channel: String = primaryChannel.toString()
         return if (primaryChannel != centerChannel) "$channel($centerChannel)" else channel
     }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-        other as WiFiSignal
-        if (primaryFrequency != other.primaryFrequency) return false
-        return wiFiWidth == other.wiFiWidth
-    }
-
-    override fun hashCode(): Int = 31 * primaryFrequency + wiFiWidth.hashCode()
 
     companion object {
         const val FREQUENCY_UNITS = "MHz"

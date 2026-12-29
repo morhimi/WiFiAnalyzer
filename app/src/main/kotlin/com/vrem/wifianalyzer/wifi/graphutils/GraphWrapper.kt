@@ -17,30 +17,32 @@
  */
 package com.vrem.wifianalyzer.wifi.graphutils
 
-import android.view.View
-import com.patrykandpatrick.vico.views.cartesian.CartesianChartView
-import com.patrykandpatrick.vico.views.cartesian.ScrollHandler
-import com.patrykandpatrick.vico.views.cartesian.Zoom
-import com.patrykandpatrick.vico.views.cartesian.ZoomHandler
-import com.patrykandpatrick.vico.views.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.views.cartesian.data.CartesianLayerRangeProvider
-import com.patrykandpatrick.vico.views.cartesian.data.lineModel
-import com.vrem.annotation.OpenClass
-import com.vrem.wifianalyzer.MainContext
-import com.vrem.wifianalyzer.SIZE_MAX
-import com.vrem.wifianalyzer.SIZE_MIN
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.patrykandpatrick.vico.compose.cartesian.AutoScrollCondition
+import com.patrykandpatrick.vico.compose.cartesian.Scroll
+import com.patrykandpatrick.vico.compose.cartesian.Zoom
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
+import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.common.Fill
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.security.MessageDigest
 
 data class GraphViewport(
     val rangeProvider: CartesianLayerRangeProvider,
-    val scrollHandler: ScrollHandler,
     val placeholderDataPoints: List<DataPoint>,
+    val scrollEnabled: Boolean = true,
+    val initialScroll: Scroll.Absolute = Scroll.Absolute.Start,
+    val autoScrollCondition: AutoScrollCondition = AutoScrollCondition.Never,
     val initialZoom: Zoom = Zoom.Content,
     val zoomEnabled: Boolean = false,
     val minZoom: Zoom = Zoom.Content,
@@ -50,29 +52,54 @@ data class GraphViewport(
 
 private const val ZOOM_MAX: Float = 10f
 
-@OpenClass
 class GraphWrapper(
     val graphViewport: GraphViewport,
-    val chartView: CartesianChartView,
     val seriesLabel: SeriesLabel,
     private val seriesCache: SeriesCache = SeriesCache(graphViewport.placeholderDataPoints),
     private val graphColors: GraphColors = GraphColors(),
-    private val chartUpdater: ChartUpdater = ChartUpdater(chartView, seriesLabel, seriesCache),
+    val onShowWiFiDetails: (List<WiFiDetail>) -> Unit = {},
+    private val chartUpdater: ChartUpdater =
+        ChartUpdater(seriesLabel, seriesCache, onShowWiFiDetails = onShowWiFiDetails),
 ) {
-    internal val modelProducer: CartesianChartModelProducer = CartesianChartModelProducer()
-    internal val coroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    var chartWidth: Float = 0f
+    var chartHeight: Float = 0f
 
-    init {
-        chartView.modelProducer = modelProducer
-        chartView.scrollHandler = graphViewport.scrollHandler
-        chartView.zoomHandler = buildZoomHandler()
+    fun handleTap(
+        x: Float,
+        y: Float,
+    ): Boolean {
+        val details = seriesLabel.findDetailsAt(x, y, chartWidth, chartHeight)
+        if (details.isNotEmpty()) {
+            onShowWiFiDetails(details)
+            return true
+        }
+        return false
     }
+
+    internal val modelProducer: CartesianChartModelProducer = CartesianChartModelProducer()
+    internal var coroutineScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+
+    private fun ensureActiveScope(): CoroutineScope {
+        if (!coroutineScope.isActive) {
+            coroutineScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+        }
+        return coroutineScope
+    }
+
+    var isVisible: Boolean by mutableStateOf(true)
+        internal set
+
+    var lines: List<LineCartesianLayer.Line> by mutableStateOf(
+        listOf(LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(Color.Transparent)))),
+    )
+        internal set
 
     fun removeSeries(newSeries: Set<WiFiDetail>) {
         val removed = seriesCache.remove(differenceSeries(newSeries))
         if (removed.isNotEmpty()) {
             chartUpdater.resetStyles()
             chartUpdater.syncPointMap(seriesCache.populatedEntries())
+            flushData()
         }
         removed.filterNot { it.connected }.forEach {
             graphColors.addColor(it.graphColor.primary)
@@ -82,19 +109,7 @@ class GraphWrapper(
     fun reset() {
         removeSeries(emptySet())
         flushData()
-        if (graphViewport.scalable) {
-            chartView.scrollHandler = graphViewport.scrollHandler
-            chartView.zoomHandler = buildZoomHandler()
-        }
     }
-
-    private fun buildZoomHandler(): ZoomHandler =
-        ZoomHandler(
-            zoomEnabled = graphViewport.zoomEnabled,
-            initialZoom = graphViewport.initialZoom,
-            minZoom = graphViewport.minZoom,
-            maxZoom = graphViewport.maxZoom,
-        )
 
     fun differenceSeries(newSeries: Set<WiFiDetail>): List<WiFiDetail> = seriesCache.difference(newSeries)
 
@@ -108,7 +123,8 @@ class GraphWrapper(
         } else {
             val connected = wiFiDetail.wiFiAdditional.wiFiConnection.connected
             val graphColor = if (connected) graphColors.connectedColor else graphColors.graphColor()
-            val seriesData = SeriesData(dataPoints, graphColor, seriesTitle(wiFiDetail), connected, drawBackground)
+            val seriesData =
+                SeriesData(wiFiDetail, dataPoints, graphColor, seriesTitle(wiFiDetail), connected, drawBackground)
             seriesCache.put(wiFiDetail, seriesData)
             true
         }
@@ -119,6 +135,7 @@ class GraphWrapper(
         drawBackground: Boolean,
     ): Boolean {
         val seriesData = seriesCache[wiFiDetail] ?: return false
+        seriesData.wiFiDetail = wiFiDetail
         seriesData.replaceAll(data)
         seriesData.title = seriesTitle(wiFiDetail)
         updateConnectionColor(seriesData, wiFiDetail.wiFiAdditional.wiFiConnection.connected)
@@ -133,6 +150,7 @@ class GraphWrapper(
         drawBackground: Boolean,
     ): Boolean {
         val seriesData = seriesCache[wiFiDetail] ?: return false
+        seriesData.wiFiDetail = wiFiDetail
         seriesData.append(data, count + 1)
         updateConnectionColor(seriesData, wiFiDetail.wiFiAdditional.wiFiConnection.connected)
         seriesData.drawBackground = drawBackground
@@ -146,10 +164,12 @@ class GraphWrapper(
     fun flushData() {
         val populatedEntries = seriesCache.populatedEntries()
         if (populatedEntries.isEmpty()) return
-        val existingChart = chartView.chart ?: return
-        val populatedData = chartUpdater.sync(populatedEntries, existingChart, graphViewport.rangeProvider)
+        val (populatedData, updatedLines) = chartUpdater.sync(populatedEntries)
+        if (updatedLines != null) {
+            lines = updatedLines
+        }
         val snapshot = populatedData.toCoordinates()
-        coroutineScope.launch {
+        ensureActiveScope().launch {
             modelProducer.runTransaction {
                 lineModel {
                     snapshot.forEach { (x, y) ->
@@ -162,27 +182,16 @@ class GraphWrapper(
 
     fun newSeries(wiFiDetail: WiFiDetail): Boolean = !seriesExists(wiFiDetail)
 
-    fun calculateGraphType(): Int =
-        runCatching {
-            with(MessageDigest.getInstance("MD5")) {
-                update(
-                    MainContext.INSTANCE.mainActivity.packageName
-                        .toByteArray(),
-                )
-                val digest: ByteArray = digest()
-                digest.contentHashCode()
-            }
-        }.getOrDefault(TYPE1)
-
     fun show() {
-        chartView.visibility = View.VISIBLE
+        isVisible = true
     }
 
     fun gone() {
-        chartView.visibility = View.GONE
+        isVisible = false
     }
 
-    fun size(value: Int): Int = if (value == TYPE1 || value == TYPE2 || value == TYPE3) SIZE_MAX else SIZE_MIN
+    val markerController: MarkerControllerWrapper
+        get() = chartUpdater.markerInteraction.markerController
 
     private fun updateConnectionColor(
         seriesData: SeriesData,
@@ -201,6 +210,12 @@ class GraphWrapper(
 
     private fun seriesExists(wiFiDetail: WiFiDetail): Boolean = seriesCache.contains(wiFiDetail)
 
-    private fun seriesTitle(wiFiDetail: WiFiDetail): String =
-        "${wiFiDetail.wiFiIdentifier.ssid} ${wiFiDetail.wiFiSignal.channelDisplay()}"
+    private fun seriesTitle(wiFiDetail: WiFiDetail): String {
+        val name =
+            when {
+                wiFiDetail.wiFiIdentifier.alias.isNotBlank() -> wiFiDetail.wiFiIdentifier.alias
+                else -> wiFiDetail.wiFiIdentifier.ssid
+            }
+        return "$name ${wiFiDetail.wiFiSignal.channelDisplay()}"
+    }
 }

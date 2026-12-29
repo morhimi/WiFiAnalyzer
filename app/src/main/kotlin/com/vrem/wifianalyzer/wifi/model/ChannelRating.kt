@@ -17,11 +17,9 @@
  */
 package com.vrem.wifianalyzer.wifi.model
 
-import com.vrem.annotation.OpenClass
 import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import com.vrem.wifianalyzer.wifi.band.WiFiChannel
 
-@OpenClass
 class ChannelRating(
     val wiFiDetails: MutableList<WiFiDetail> = mutableListOf(),
 ) {
@@ -59,4 +57,12 @@ class ChannelRating(
         val strength: Strength = strength(wiFiChannel)
         return Strength.ZERO == strength || Strength.ONE == strength
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ChannelRating) return false
+        return wiFiDetails == other.wiFiDetails
+    }
+
+    override fun hashCode(): Int = wiFiDetails.hashCode()
 }

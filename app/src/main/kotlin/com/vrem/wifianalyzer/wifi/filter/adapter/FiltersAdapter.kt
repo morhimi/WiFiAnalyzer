@@ -17,13 +17,10 @@
  */
 package com.vrem.wifianalyzer.wifi.filter.adapter
 
-import com.vrem.annotation.OpenClass
-import com.vrem.wifianalyzer.MainContext
 import com.vrem.wifianalyzer.navigation.NavigationMenu
 import com.vrem.wifianalyzer.settings.Settings
 import java.io.Serializable
 
-@OpenClass
 class FiltersAdapter(
     private val settings: Settings,
 ) {
@@ -64,6 +61,5 @@ class FiltersAdapter(
             listOf(ssidAdapter, strengthAdapter, securityAdapter)
         }
 
-    private fun isAccessPoints(): Boolean =
-        NavigationMenu.ACCESS_POINTS == MainContext.INSTANCE.mainActivity.currentNavigationMenu()
+    private fun isAccessPoints(): Boolean = NavigationMenu.ACCESS_POINTS == settings.selectedMenu()
 }

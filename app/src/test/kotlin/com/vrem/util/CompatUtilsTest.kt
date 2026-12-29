@@ -18,21 +18,15 @@
 package com.vrem.util
 
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.PackageInfoFlags
-import android.content.res.Configuration
-import android.content.res.Resources
-import android.graphics.drawable.Drawable
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiSsid
 import android.os.Build
-import android.util.DisplayMetrics
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -42,60 +36,23 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
-import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class CompatUtilsTest {
     private val context: Context = mock()
-    private val contextWrapper: ContextWrapper = mock()
-    private val resources: Resources = mock()
-    private val configuration: Configuration = mock()
-    private val displayMetrics: DisplayMetrics = mock()
-    private val drawable: Drawable = mock()
     private val packageManager: PackageManager = mock()
     private val packageInfo: PackageInfo = mock()
     private val scanResult: ScanResult = mock()
     private val wifiSsid: WifiSsid = mock()
 
-    private lateinit var newLocale: Locale
-
-    @Before
-    fun setUp() {
-        newLocale = Locale.US
-    }
-
     @After
     fun tearDown() {
         verifyNoMoreInteractions(context)
-        verifyNoMoreInteractions(contextWrapper)
-        verifyNoMoreInteractions(resources)
-        verifyNoMoreInteractions(configuration)
-        verifyNoMoreInteractions(displayMetrics)
-        verifyNoMoreInteractions(drawable)
         verifyNoMoreInteractions(packageManager)
         verifyNoMoreInteractions(packageInfo)
         verifyNoMoreInteractions(scanResult)
         verifyNoMoreInteractions(wifiSsid)
-    }
-
-    @Test
-    fun createContext() {
-        // setup
-        whenever(context.resources).thenReturn(resources)
-        whenever(resources.configuration).thenReturn(configuration)
-        whenever(context.createConfigurationContext(configuration)).thenReturn(contextWrapper)
-        whenever(contextWrapper.baseContext).thenReturn(context)
-        // execute
-        val actual: Context = context.createContext(newLocale)
-        // validate
-        assertThat(actual).isEqualTo(contextWrapper)
-        assertThat((actual as ContextWrapper).baseContext).isEqualTo(context)
-        verify(configuration).setLocale(newLocale)
-        verify(context).createConfigurationContext(configuration)
-        verify(context).resources
-        verify(contextWrapper).baseContext
-        verify(resources).configuration
     }
 
     @Test
@@ -190,5 +147,39 @@ class CompatUtilsTest {
         val actual = scanResult.ssid()
         // validate
         assertThat(actual).isEqualTo(String.EMPTY)
+    }
+
+    @Test
+    fun processWaitForCompatReturnsTrueOnZeroExit() {
+        val process: Process = mock()
+        whenever(process.waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).thenReturn(true)
+        whenever(process.exitValue()).thenReturn(0)
+
+        assertThat(process.waitForCompat(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).isTrue()
+        verify(process).waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        verify(process).exitValue()
+        verifyNoMoreInteractions(process)
+    }
+
+    @Test
+    fun processWaitForCompatDestroysForciblyOnTimeout() {
+        val process: Process = mock()
+        whenever(process.waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).thenReturn(false)
+
+        assertThat(process.waitForCompat(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).isFalse()
+        verify(process).waitFor(100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        verify(process).destroyForcibly()
+        verifyNoMoreInteractions(process)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.N_MR1])
+    fun processWaitForCompatLegacyUsesWaitFor() {
+        val process: Process = mock()
+        whenever(process.waitFor()).thenReturn(0)
+
+        assertThat(process.waitForCompat(100L, java.util.concurrent.TimeUnit.MILLISECONDS)).isTrue()
+        verify(process).waitFor()
+        verifyNoMoreInteractions(process)
     }
 }

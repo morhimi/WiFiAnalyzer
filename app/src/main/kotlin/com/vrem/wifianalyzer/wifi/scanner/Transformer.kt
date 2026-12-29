@@ -18,10 +18,12 @@
 package com.vrem.wifianalyzer.wifi.scanner
 
 import android.net.wifi.WifiInfo
-import com.vrem.annotation.OpenClass
 import com.vrem.util.nullToEmpty
 import com.vrem.util.ssid
+import com.vrem.wifianalyzer.vendor.model.VendorService
+import com.vrem.wifianalyzer.wifi.model.ApAliasService
 import com.vrem.wifianalyzer.wifi.model.FastRoaming
+import com.vrem.wifianalyzer.wifi.model.WiFiAdditional
 import com.vrem.wifianalyzer.wifi.model.WiFiConnection
 import com.vrem.wifianalyzer.wifi.model.WiFiData
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
@@ -35,21 +37,31 @@ import com.vrem.wifianalyzer.wifi.model.WiFiWidth
 import com.vrem.wifianalyzer.wifi.model.convertIpV4Address
 import com.vrem.wifianalyzer.wifi.model.convertSSID
 
-fun WifiInfo.ipV4Address(): Int = ipAddress
+fun WifiInfo.ipV4Address(): Int =
+    runCatching {
+        @Suppress("DEPRECATION")
+        ipAddress
+    }.getOrDefault(0)
 
-@OpenClass
 internal class Transformer(
     private val cache: Cache,
+    private val apAliasService: ApAliasService,
+    private val vendorService: VendorService,
 ) {
     internal fun transformWifiInfo(): WiFiConnection {
-        val wifiInfo: WifiInfo? = cache.wifiInfo
-        return if (wifiInfo == null || wifiInfo.networkId == -1) {
-            WiFiConnection.EMPTY
-        } else {
-            val ssid = convertSSID(String.nullToEmpty(wifiInfo.ssid))
-            val wiFiIdentifier = WiFiIdentifier(ssid, String.nullToEmpty(wifiInfo.bssid))
-            WiFiConnection(wiFiIdentifier, convertIpV4Address(wifiInfo.ipV4Address()), wifiInfo.linkSpeed)
+        val wifiInfo: WifiInfo = cache.wifiInfo ?: return WiFiConnection.EMPTY
+        val ssid = convertSSID(String.nullToEmpty(wifiInfo.ssid))
+        val bssid = String.nullToEmpty(wifiInfo.bssid)
+        val hasValidBssid = bssid.isNotEmpty() && bssid != "02:00:00:00:00:00" && bssid != "00:00:00:00:00:00"
+        val hasValidSsid = ssid.isNotEmpty() && ssid != "<unknown ssid>"
+        val hasValidNetworkId = wifiInfo.networkId != -1
+        if (!hasValidBssid && !hasValidSsid && !hasValidNetworkId) {
+            return WiFiConnection.EMPTY
         }
+        val alias = apAliasService.getAlias(bssid)
+        val wiFiIdentifier = WiFiIdentifier(ssid, bssid, alias)
+        val ipAddress = cache.wiFiIpAddress.orEmpty().ifEmpty { convertIpV4Address(wifiInfo.ipV4Address()) }
+        return WiFiConnection(wiFiIdentifier, ipAddress, wifiInfo.linkSpeed)
     }
 
     internal fun transformCacheResults(): List<WiFiDetail> = cache.scanResults().map { transform(it) }
@@ -59,20 +71,25 @@ internal class Transformer(
     private fun transform(cacheResult: CacheResult): WiFiDetail {
         val scanResult = cacheResult.scanResult
         val wiFiWidth = WiFiWidth.findOne(scanResult.channelWidth)
+        val bssid = String.nullToEmpty(scanResult.BSSID)
+        val alias = apAliasService.getAlias(bssid)
+        val vendorName = vendorService.findVendorName(bssid)
         return WiFiDetail(
-            WiFiIdentifier(scanResult.ssid(), String.nullToEmpty(scanResult.BSSID)),
-            WiFiSecurity(String.nullToEmpty(scanResult.capabilities), WiFiSecurityType.find(scanResult)),
-            WiFiSignal(
-                scanResult.frequency,
-                wiFiWidth.calculateCenter(scanResult.frequency, scanResult.centerFreq0, scanResult.centerFreq1),
-                wiFiWidth,
-                cacheResult.average,
-                WiFiSignalExtra(
-                    scanResult.is80211mcResponder,
-                    WiFiStandard.findOne(scanResult),
-                    FastRoaming.find(scanResult),
+            wiFiIdentifier = WiFiIdentifier(scanResult.ssid(), bssid, alias),
+            wiFiSecurity = WiFiSecurity(String.nullToEmpty(scanResult.capabilities), WiFiSecurityType.find(scanResult)),
+            wiFiSignal =
+                WiFiSignal(
+                    scanResult.frequency,
+                    wiFiWidth.calculateCenter(scanResult.frequency, scanResult.centerFreq0, scanResult.centerFreq1),
+                    wiFiWidth,
+                    cacheResult.average,
+                    WiFiSignalExtra(
+                        scanResult.is80211mcResponder,
+                        WiFiStandard.findOne(scanResult),
+                        FastRoaming.find(scanResult),
+                    ),
                 ),
-            ),
+            wiFiAdditional = WiFiAdditional(vendorName, WiFiConnection.EMPTY),
         )
     }
 }

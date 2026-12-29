@@ -20,8 +20,9 @@ package com.vrem.wifianalyzer.wifi.graphutils
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.patrykandpatrick.vico.views.cartesian.CartesianDrawingContext
+import com.patrykandpatrick.vico.compose.cartesian.CartesianDrawingContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -38,18 +39,23 @@ import org.robolectric.annotation.Config
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class ConfigureLabelTest {
     private val position = LabelPosition(10f, 20f, Paint.Align.LEFT)
-    private val seriesData = SeriesData(listOf(DataPoint(1, -50)), GraphColor(0xFF0000, 0x00FF00), "SSID")
+    private val seriesData =
+        SeriesData(
+            dataPoints = listOf(DataPoint(1, -50)),
+            graphColor = GraphColor(0xFF0000, 0x00FF00),
+            title = "SSID",
+        )
     private val context: CartesianDrawingContext = mock()
     private val paint = Paint()
 
     @Before
     fun setUp() {
-        doReturn(20f).whenever(context).spToPx(10f)
+        doReturn(Density(2f, 1f)).whenever(context).density
     }
 
     @After
     fun tearDown() {
-        verify(context).spToPx(10f)
+        verify(context).density
         verifyNoMoreInteractions(context)
     }
 
@@ -74,7 +80,7 @@ class ConfigureLabelTest {
         // Act
         configureLabel(context, position, seriesData, paint)
         // Assert
-        assertThat(paint.textSize).isEqualTo(20f)
+        assertThat(paint.textSize).isEqualTo(26f)
     }
 
     @Test
@@ -82,16 +88,22 @@ class ConfigureLabelTest {
         // Act
         configureLabel(context, position, seriesData, paint)
         // Assert
-        assertThat(paint.typeface).isEqualTo(Typeface.DEFAULT)
+        assertThat(paint.typeface).isEqualTo(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL))
     }
 
     @Test
     fun configureLabelSetsBoldTypeface() {
         // Arrange
-        val seriesData = SeriesData(listOf(DataPoint(1, -50)), GraphColor(0xFF0000, 0x00FF00), "SSID", true)
+        val seriesData =
+            SeriesData(
+                dataPoints = listOf(DataPoint(1, -50)),
+                graphColor = GraphColor(0xFF0000, 0x00FF00),
+                title = "SSID",
+                connected = true,
+            )
         // Act
         configureLabel(context, position, seriesData, paint)
         // Assert
-        assertThat(paint.typeface).isEqualTo(Typeface.DEFAULT_BOLD)
+        assertThat(paint.typeface).isEqualTo(Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
     }
 }

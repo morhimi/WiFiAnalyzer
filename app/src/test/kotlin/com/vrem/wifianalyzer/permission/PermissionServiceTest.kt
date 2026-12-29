@@ -17,7 +17,7 @@
  */
 package com.vrem.wifianalyzer.permission
 
-import android.app.Activity
+import android.content.Context
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
@@ -27,14 +27,14 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 class PermissionServiceTest {
-    private val activity: Activity = mock()
+    private val context: Context = mock()
     private val locationPermission: LocationPermission = mock()
     private val applicationPermission: ApplicationPermission = mock()
-    private val fixture = PermissionService(activity, locationPermission, applicationPermission)
+    private val fixture = PermissionService(context, locationPermission, applicationPermission)
 
     @After
     fun tearDown() {
-        verifyNoMoreInteractions(activity)
+        verifyNoMoreInteractions(context)
         verifyNoMoreInteractions(applicationPermission)
         verifyNoMoreInteractions(locationPermission)
     }
@@ -99,23 +99,14 @@ class PermissionServiceTest {
     }
 
     @Test
-    fun permissionCheck() {
-        // execute
-        fixture.check()
-        // validate
-        verify(applicationPermission).check()
-    }
-
-    @Test
-    fun granted() {
+    fun permissions() {
         // setup
-        val requestCode = 111
-        val results = intArrayOf(1, 2, 3)
-        whenever(applicationPermission.granted(requestCode, results)).thenReturn(true)
+        val expected = arrayOf("p1", "p2")
+        whenever(applicationPermission.permissions()).thenReturn(expected)
         // execute
-        val actual = fixture.granted(requestCode, results)
+        val actual = fixture.permissions()
         // validate
-        assertThat(actual).isTrue
-        verify(applicationPermission).granted(requestCode, results)
+        assertThat(actual).isEqualTo(expected)
+        verify(applicationPermission).permissions()
     }
 }

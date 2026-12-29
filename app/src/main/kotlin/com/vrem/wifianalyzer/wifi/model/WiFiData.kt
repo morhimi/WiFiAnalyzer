@@ -17,16 +17,22 @@
  */
 package com.vrem.wifianalyzer.wifi.model
 
-import com.vrem.annotation.OpenClass
-import com.vrem.wifianalyzer.MainContext
 import com.vrem.wifianalyzer.wifi.predicate.Predicate
 
-@OpenClass
-class WiFiData(
+data class WiFiData(
     val wiFiDetails: List<WiFiDetail>,
     val wiFiConnection: WiFiConnection,
 ) {
-    fun connection(): WiFiDetail = wiFiDetails.firstOrNull { connected(it) }?.let { copy(it) } ?: WiFiDetail.EMPTY
+    fun connection(): WiFiDetail =
+        wiFiDetails.firstOrNull { connected(it) }?.let { copy(it) }
+            ?: if (wiFiConnection.connected) {
+                WiFiDetail(
+                    wiFiIdentifier = wiFiConnection.wiFiIdentifier,
+                    wiFiAdditional = WiFiAdditional(wiFiConnection = wiFiConnection),
+                )
+            } else {
+                WiFiDetail.EMPTY
+            }
 
     fun wiFiDetails(
         predicate: Predicate,
@@ -39,26 +45,21 @@ class WiFiData(
         groupBy: GroupBy,
     ): List<WiFiDetail> {
         val connection: WiFiDetail = connection()
-        return wiFiDetails
-            .filter { predicate(it) }
-            .map { transform(it, connection) }
-            .sortAndGroup(sortBy, groupBy)
-            .sortedWith(sortBy.sort)
-    }
+        val filtered =
+            wiFiDetails
+                .filter { predicate(it) }
+                .map { transform(it, connection) }
 
-    private fun List<WiFiDetail>.sortAndGroup(
-        sortBy: SortBy,
-        groupBy: GroupBy,
-    ): List<WiFiDetail> =
-        if (groupBy.none) {
-            this
+        return if (groupBy.none) {
+            filtered.sortedWith(sortBy.sort)
         } else {
-            this
+            filtered
                 .groupBy { groupBy.group(it) }
                 .values
                 .map(map(sortBy, groupBy))
                 .sortedWith(sortBy.sort)
         }
+    }
 
     private fun map(
         sortBy: SortBy,
@@ -80,21 +81,24 @@ class WiFiData(
         wiFiDetail: WiFiDetail,
         connection: WiFiDetail,
     ): WiFiDetail =
-        when (wiFiDetail) {
-            connection -> connection
-            else -> {
-                val vendorName: String =
-                    MainContext.INSTANCE.vendorService.findVendorName(wiFiDetail.wiFiIdentifier.bssid)
-                val wiFiAdditional = WiFiAdditional(vendorName, WiFiConnection.EMPTY)
-                WiFiDetail(wiFiDetail, wiFiAdditional)
-            }
+        when (wiFiDetail.wiFiIdentifier) {
+            connection.wiFiIdentifier -> connection
+            else -> wiFiDetail
         }
 
-    private fun connected(it: WiFiDetail): Boolean = wiFiConnection.wiFiIdentifier.equals(it.wiFiIdentifier, true)
+    private fun connected(it: WiFiDetail): Boolean {
+        val connBssid = wiFiConnection.wiFiIdentifier.bssid
+        val detailBssid = it.wiFiIdentifier.bssid
+        val validBssid = connBssid.isNotEmpty() && connBssid != "02:00:00:00:00:00" && connBssid != "00:00:00:00:00:00"
+        return if (validBssid && detailBssid.isNotEmpty()) {
+            connBssid.equals(detailBssid, ignoreCase = true)
+        } else {
+            wiFiConnection.wiFiIdentifier.equals(it.wiFiIdentifier, ignoreCase = true)
+        }
+    }
 
     private fun copy(wiFiDetail: WiFiDetail): WiFiDetail {
-        val vendorName: String = MainContext.INSTANCE.vendorService.findVendorName(wiFiDetail.wiFiIdentifier.bssid)
-        val wiFiAdditional = WiFiAdditional(vendorName, wiFiConnection)
+        val wiFiAdditional = WiFiAdditional(wiFiDetail.wiFiAdditional.vendorName, wiFiConnection)
         return WiFiDetail(wiFiDetail, wiFiAdditional)
     }
 

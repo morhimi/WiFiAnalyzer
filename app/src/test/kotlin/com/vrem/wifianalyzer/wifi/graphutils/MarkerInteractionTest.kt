@@ -18,12 +18,13 @@
 package com.vrem.wifianalyzer.wifi.graphutils
 
 import android.os.Build
+import androidx.compose.ui.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.patrykandpatrick.vico.views.cartesian.CartesianChartView
-import com.patrykandpatrick.vico.views.cartesian.marker.CartesianMarker
-import com.patrykandpatrick.vico.views.common.Point
-import com.vrem.wifianalyzer.RobolectricUtil
-import com.vrem.wifianalyzer.settings.ThemeStyle
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.marker.CartesianMarker
+import com.patrykandpatrick.vico.compose.cartesian.marker.Interaction
+import com.patrykandpatrick.vico.compose.cartesian.marker.LineCartesianLayerMarkerTarget
+import com.patrykandpatrick.vico.compose.common.Point
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.model.WiFiIdentifier
 import com.vrem.wifianalyzer.wifi.model.WiFiSecurity
@@ -44,12 +45,12 @@ import java.util.AbstractMap
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class MarkerInteractionTest {
-    private val mainActivity = RobolectricUtil.INSTANCE.activity
-    private val chartView: CartesianChartView =
-        GraphBuilder(MAX_Y_DEFAULT, ThemeStyle.DARK).build(mainActivity, false)
-    private val seriesCache: SeriesCache = mock()
     private val markerHandler: MarkerHandler = mock()
-    private val expectedThresholdPx = 20f * chartView.resources.displayMetrics.density
+    private val thresholdPx = 48f
+    private val tapPoint = Point(100f, 200f)
+    private val lineTarget: LineCartesianLayerMarkerTarget = mock()
+    private val entry = LineCartesianLayerModel.Entry(10.0, -50.0)
+    private val markerPoint = LineCartesianLayerMarkerTarget.Point(entry, 200f, Color.Black)
     private val wiFiDetail1 =
         WiFiDetail(
             wiFiIdentifier = WiFiIdentifier("SSID1", "AA:BB:CC:DD:EE:01"),
@@ -62,39 +63,34 @@ class MarkerInteractionTest {
             wiFiSecurity = WiFiSecurity.EMPTY,
             wiFiSignal = WiFiSignal(2437, 2437, WiFiWidth.MHZ_20, -60),
         )
-    private val fixture = MarkerInteraction(chartView, seriesCache, markerHandler)
+    private val fixture = MarkerInteraction(markerHandler, thresholdPx)
 
     @After
     fun tearDown() {
-        verifyNoMoreInteractions(seriesCache, markerHandler)
+        verifyNoMoreInteractions(markerHandler, lineTarget)
     }
 
     @Test
-    fun applyToWiresMarkerController() {
-        // Arrange
-        val existing = chartView.chart!!
+    fun secondaryConstructorInstantiatesSuccessfully() {
         // Act
-        val applied = fixture.applyTo(existing)
+        val custom = MarkerInteraction({ _ -> }, thresholdPx)
         // Assert
-        assertThat(applied.markerController).isSameAs(fixture.markerController)
+        assertThat(custom.markerController).isNotNull
     }
 
     @Test
-    fun markerIsDefaultCartesianMarker() {
-        // Act & Assert
-        assertThat(fixture.marker).usingRecursiveComparison().isEqualTo(createMarker())
-    }
-
-    @Test
-    fun updatePointMapWithEmptyEntriesPassesEmptyMapToHandler() {
+    fun updatePointMapWithEmptyEntriesPassesEmptyMapToHandlerOnTap() {
         // Arrange
-        val targets = emptyList<CartesianMarker.Target>()
-        doReturn(NO_TOUCH).whenever(markerHandler).event(NO_TOUCH, expectedThresholdPx, emptyMap(), targets)
+        val targets = withMatchingTargets()
+        doReturn(false).whenever(markerHandler).event(tapPoint, thresholdPx, emptyMap(), targets, emptyList())
         // Act
         fixture.updatePointMap(emptyList())
-        invokeVisibilityListener(targets)
+        val accepted = fixture.markerController.shouldAcceptInteraction(Interaction.Tap(tapPoint), targets)
         // Assert
-        verify(markerHandler).event(NO_TOUCH, expectedThresholdPx, emptyMap(), targets)
+        assertThat(accepted).isTrue
+        verify(markerHandler).event(tapPoint, thresholdPx, emptyMap(), targets, emptyList())
+        verify(lineTarget).points
+        verify(lineTarget).canvasX
     }
 
     @Test
@@ -102,14 +98,18 @@ class MarkerInteractionTest {
         // Arrange
         val dataPoint = DataPoint(10, -50)
         val entries = listOf(withEntry(wiFiDetail1, listOf(dataPoint)))
-        val targets = emptyList<CartesianMarker.Target>()
+        val targets = withMatchingTargets()
         val expectedMap = mapOf(dataPoint.key to mutableListOf(wiFiDetail1))
-        doReturn(NO_TOUCH).whenever(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        val expectedList = listOf(wiFiDetail1)
+        doReturn(true).whenever(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
         // Act
         fixture.updatePointMap(entries)
-        invokeVisibilityListener(targets)
+        val accepted = fixture.markerController.shouldAcceptInteraction(Interaction.Tap(tapPoint), targets)
         // Assert
-        verify(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        assertThat(accepted).isTrue
+        verify(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
+        verify(lineTarget).points
+        verify(lineTarget).canvasX
     }
 
     @Test
@@ -121,14 +121,18 @@ class MarkerInteractionTest {
                 withEntry(wiFiDetail1, listOf(dataPoint)),
                 withEntry(wiFiDetail2, listOf(dataPoint)),
             )
-        val targets = emptyList<CartesianMarker.Target>()
+        val targets = withMatchingTargets()
         val expectedMap = mapOf(dataPoint.key to mutableListOf(wiFiDetail1, wiFiDetail2))
-        doReturn(NO_TOUCH).whenever(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        val expectedList = listOf(wiFiDetail1, wiFiDetail2)
+        doReturn(true).whenever(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
         // Act
         fixture.updatePointMap(entries)
-        invokeVisibilityListener(targets)
+        val accepted = fixture.markerController.shouldAcceptInteraction(Interaction.Tap(tapPoint), targets)
         // Assert
-        verify(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        assertThat(accepted).isTrue
+        verify(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
+        verify(lineTarget).points
+        verify(lineTarget).canvasX
     }
 
     @Test
@@ -137,61 +141,70 @@ class MarkerInteractionTest {
         val dataPoint1 = DataPoint(10, -50)
         val dataPoint2 = DataPoint(20, -60)
         val entries = listOf(withEntry(wiFiDetail1, listOf(dataPoint1, dataPoint2)))
-        val targets = emptyList<CartesianMarker.Target>()
+        val targets = withMatchingTargets()
         val expectedMap =
             mapOf(
                 dataPoint1.key to mutableListOf(wiFiDetail1),
                 dataPoint2.key to mutableListOf(wiFiDetail1),
             )
-        doReturn(NO_TOUCH).whenever(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        val expectedList = listOf(wiFiDetail1)
+        doReturn(true).whenever(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
         // Act
         fixture.updatePointMap(entries)
-        invokeVisibilityListener(targets)
+        val accepted = fixture.markerController.shouldAcceptInteraction(Interaction.Tap(tapPoint), targets)
         // Assert
-        verify(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        assertThat(accepted).isTrue
+        verify(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
+        verify(lineTarget).points
+        verify(lineTarget).canvasX
     }
 
     @Test
     fun updatePointMapExcludesPlaceholder() {
         // Arrange
         val placeholderPoint = DataPoint(10, MIN_Y)
-        val realPoint = DataPoint(20, -50)
+        val realPoint = DataPoint(10, -50)
         val entries =
             listOf(
                 withEntry(PLACEHOLDER_DETAIL, listOf(placeholderPoint)),
                 withEntry(wiFiDetail1, listOf(realPoint)),
             )
-        val targets = emptyList<CartesianMarker.Target>()
+        val targets = withMatchingTargets()
         val expectedMap = mapOf(realPoint.key to mutableListOf(wiFiDetail1))
-        doReturn(NO_TOUCH).whenever(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        val expectedList = listOf(wiFiDetail1)
+        doReturn(true).whenever(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
         // Act
         fixture.updatePointMap(entries)
-        invokeVisibilityListener(targets)
+        val accepted = fixture.markerController.shouldAcceptInteraction(Interaction.Tap(tapPoint), targets)
         // Assert
-        verify(markerHandler).event(NO_TOUCH, expectedThresholdPx, expectedMap, targets)
+        assertThat(accepted).isTrue
+        verify(markerHandler).event(tapPoint, thresholdPx, expectedMap, targets, expectedList)
+        verify(lineTarget).points
+        verify(lineTarget).canvasX
     }
 
     @Test
-    fun visibilityListenerForwardsReturnedPointAsNextLastTouch() {
+    fun pressInteractionInvokesMarkerHandlerEvent() {
         // Arrange
-        val secondTouch = Point(5f, 6f)
-        val targets = emptyList<CartesianMarker.Target>()
-        doReturn(secondTouch).whenever(markerHandler).event(NO_TOUCH, expectedThresholdPx, emptyMap(), targets)
-        doReturn(NO_TOUCH).whenever(markerHandler).event(secondTouch, expectedThresholdPx, emptyMap(), targets)
+        val targets = withMatchingTargets()
+        doReturn(true).whenever(markerHandler).event(tapPoint, thresholdPx, emptyMap(), targets, emptyList())
         // Act
-        invokeVisibilityListener(targets)
-        invokeVisibilityListener(targets)
+        val accepted = fixture.markerController.shouldAcceptInteraction(Interaction.Press(tapPoint), targets)
         // Assert
-        verify(markerHandler).event(NO_TOUCH, expectedThresholdPx, emptyMap(), targets)
-        verify(markerHandler).event(secondTouch, expectedThresholdPx, emptyMap(), targets)
+        assertThat(accepted).isTrue
+        verify(markerHandler).event(tapPoint, thresholdPx, emptyMap(), targets, emptyList())
+        verify(lineTarget).points
+        verify(lineTarget).canvasX
     }
 
-    private fun invokeVisibilityListener(targets: List<CartesianMarker.Target>) {
-        fixture.markerVisibilityListener.onShown(fixture.marker, targets)
+    private fun withMatchingTargets(): List<CartesianMarker.Target> {
+        whenever(lineTarget.canvasX).thenReturn(tapPoint.x)
+        whenever(lineTarget.points).thenReturn(listOf(markerPoint))
+        return listOf(lineTarget)
     }
 
     private fun withEntry(
         wiFiDetail: WiFiDetail,
         dataPoints: List<DataPoint>,
-    ): SeriesEntry = AbstractMap.SimpleEntry(wiFiDetail, SeriesData(dataPoints))
+    ): SeriesEntry = AbstractMap.SimpleEntry(wiFiDetail, SeriesData(wiFiDetail, dataPoints))
 }

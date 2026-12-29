@@ -17,87 +17,83 @@
  */
 package com.vrem.wifianalyzer.wifi.graphutils
 
-import com.patrykandpatrick.vico.views.cartesian.CartesianChart
-import com.patrykandpatrick.vico.views.cartesian.CartesianChartView
-import com.patrykandpatrick.vico.views.cartesian.marker.CartesianMarker
-import com.patrykandpatrick.vico.views.cartesian.marker.DefaultCartesianMarker
-import com.patrykandpatrick.vico.views.cartesian.marker.LineCartesianLayerMarkerTarget
-import com.patrykandpatrick.vico.views.common.Point
-import com.vrem.wifianalyzer.wifi.detailview.WiFiDetailPopup
-import com.vrem.wifianalyzer.wifi.detailview.WiFiDetailView
+import com.patrykandpatrick.vico.compose.cartesian.marker.CartesianMarker
+import com.patrykandpatrick.vico.compose.cartesian.marker.Interaction
+import com.patrykandpatrick.vico.compose.cartesian.marker.LineCartesianLayerMarkerTarget
+import com.patrykandpatrick.vico.compose.common.Point
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 
-internal val NO_TOUCH: Point = Point(Float.NaN, Float.NaN)
-
 class MarkerHandler(
-    private val chartView: CartesianChartView,
-    private val seriesCache: SeriesCache,
-    private val wiFiDetailView: WiFiDetailView = WiFiDetailView(),
-    private val wiFiDetailPopup: WiFiDetailPopup = WiFiDetailPopup(),
+    private val onShowWiFiDetails: (List<WiFiDetail>) -> Unit = {},
 ) {
     fun event(
-        lastTouch: Point,
+        touch: Point,
         thresholdPx: Float,
         dataPointToDetail: Map<Long, MutableList<WiFiDetail>>,
         targets: List<CartesianMarker.Target>,
-    ): Point {
-        val lineTarget =
-            targets.firstOrNull { it is LineCartesianLayerMarkerTarget } as? LineCartesianLayerMarkerTarget
-                ?: return lastTouch
-        val points = lineTarget.points
-        if (points.isEmpty()) return lastTouch
-        val markerPoints = points.map { MarkerPoint(DataPoint(it.entry.x.toInt(), it.entry.y.toInt()), it.canvasY) }
-        val wiFiDetails = matchDetails(markerPoints, lineTarget.canvasX, lastTouch, thresholdPx, dataPointToDetail)
-        if (wiFiDetails.isNotEmpty()) {
-            val views =
-                wiFiDetails.map { detail ->
-                    val color = seriesCache[detail]?.graphColor?.primary
-                    wiFiDetailView.makeViewDetailed(detail, color)
+        seriesList: List<WiFiDetail> = emptyList(),
+    ): Boolean {
+        val lineTargets = targets.filterIsInstance<LineCartesianLayerMarkerTarget>()
+        if (lineTargets.isEmpty()) return false
+        val markerPoints =
+            lineTargets.flatMap { target ->
+                target.points.map {
+                    MarkerPoint(
+                        DataPoint(Math.round(it.entry.x).toInt(), Math.round(it.entry.y).toInt()),
+                        it.canvasY,
+                    )
                 }
-            chartView.post {
-                runCatching { wiFiDetailPopup.showSequence(views) }
             }
+        if (markerPoints.isEmpty()) return false
+        val canvasX = lineTargets.first().canvasX
+        val wiFiDetails = matchDetails(markerPoints, canvasX, touch, thresholdPx, dataPointToDetail, seriesList)
+        if (wiFiDetails.isNotEmpty()) {
+            onShowWiFiDetails(wiFiDetails)
+            return true
         }
-        return NO_TOUCH
+        return false
     }
 }
 
 class MarkerInteraction(
-    chartView: CartesianChartView,
-    private val seriesCache: SeriesCache,
-    private val markerHandler: MarkerHandler = MarkerHandler(chartView, seriesCache),
+    private val markerHandler: MarkerHandler = MarkerHandler(),
+    private val thresholdPx: Float = DEFAULT_THRESHOLD_PX,
 ) {
-    private var lastTouch: Point = NO_TOUCH
+    constructor(
+        onShowWiFiDetails: (List<WiFiDetail>) -> Unit,
+        thresholdPx: Float = DEFAULT_THRESHOLD_PX,
+    ) : this(
+        markerHandler = MarkerHandler(onShowWiFiDetails),
+        thresholdPx = thresholdPx,
+    )
+
     private var dataPointToDetail: Map<Long, MutableList<WiFiDetail>> = emptyMap()
-    private val thresholdPx: Float = 20f * chartView.resources.displayMetrics.density
+    private var seriesList: List<WiFiDetail> = emptyList()
 
-    internal val marker: DefaultCartesianMarker = createMarker()
+    companion object {
+        const val DEFAULT_THRESHOLD_PX: Float = 96f
+    }
 
-    internal val markerVisibilityListener: MarkerVisibilityListenerWrapper =
-        MarkerVisibilityListenerWrapper { targets ->
-            lastTouch = markerHandler.event(lastTouch, thresholdPx, dataPointToDetail, targets)
+    val markerController: MarkerControllerWrapper =
+        MarkerControllerWrapper(thresholdPx) { interaction, targets ->
+            if (interaction is Interaction.Press || interaction is Interaction.Tap) {
+                markerHandler.event(interaction.point, thresholdPx, dataPointToDetail, targets, seriesList)
+            }
         }
-
-    internal val markerController: MarkerControllerWrapper =
-        MarkerControllerWrapper(thresholdPx) { point -> lastTouch = point }
-
-    fun applyTo(chart: CartesianChart): CartesianChart =
-        chart.copy(
-            marker = marker,
-            markerVisibilityListener = markerVisibilityListener,
-            markerController = markerController,
-        )
 
     fun updatePointMap(entries: List<SeriesEntry>) {
         val pointMap = mutableMapOf<Long, MutableList<WiFiDetail>>()
+        val list = mutableListOf<WiFiDetail>()
         entries
-            .filter { it.key != PLACEHOLDER_DETAIL }
+            .filter { it.key.wiFiIdentifier != PLACEHOLDER_DETAIL.wiFiIdentifier }
             .forEach { entry ->
-                val wiFiDetail = entry.key
+                val wiFiDetail = entry.value.wiFiDetail
+                list.add(wiFiDetail)
                 entry.value.dataPoints.forEach { dataPoint ->
                     pointMap.getOrPut(dataPoint.key) { mutableListOf() }.add(wiFiDetail)
                 }
             }
         dataPointToDetail = pointMap
+        seriesList = list
     }
 }

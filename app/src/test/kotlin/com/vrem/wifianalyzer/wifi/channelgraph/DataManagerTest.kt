@@ -17,9 +17,6 @@
  */
 package com.vrem.wifianalyzer.wifi.channelgraph
 
-import android.os.Build
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.vrem.wifianalyzer.RobolectricUtil
 import com.vrem.wifianalyzer.wifi.graphutils.DataPoint
 import com.vrem.wifianalyzer.wifi.graphutils.GraphWrapper
 import com.vrem.wifianalyzer.wifi.graphutils.MAX_Y
@@ -31,17 +28,12 @@ import com.vrem.wifianalyzer.wifi.model.WiFiSignal
 import com.vrem.wifianalyzer.wifi.model.WiFiWidth
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
-import org.junit.runner.RunWith
 import org.mockito.Mockito.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.robolectric.annotation.Config
 
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class DataManagerTest {
-    private val mainActivity = RobolectricUtil.INSTANCE.activity
     private val level = -40
     private val fixture = DataManager()
 
@@ -53,6 +45,18 @@ class DataManagerTest {
         val actual = fixture.newSeries(expected)
         // Assert
         assertThat(actual).containsAll(expected)
+    }
+
+    @Test
+    fun newSeriesFiltersOutZeroLevel() {
+        // Arrange
+        val valid = makeWiFiDetail(ssid = "valid", level = -50)
+        val zero = makeWiFiDetail(ssid = "zero", level = 0)
+        val positive = makeWiFiDetail(ssid = "positive", level = 5)
+        // Act
+        val actual = fixture.newSeries(listOf(valid, zero, positive))
+        // Assert
+        assertThat(actual).containsExactly(valid)
     }
 
     @Test
@@ -116,9 +120,10 @@ class DataManagerTest {
     private fun makeWiFiDetail(
         ssid: String = "SSID",
         frequency: Int = 2455,
+        level: Int = this.level,
     ): WiFiDetail {
         val wiFiSignal = WiFiSignal(frequency, frequency, WiFiWidth.MHZ_20, level)
-        val wiFiIdentifier = WiFiIdentifier(ssid, "BSSID")
+        val wiFiIdentifier = WiFiIdentifier(ssid, "BSSID_$ssid")
         return WiFiDetail(wiFiIdentifier, WiFiSecurity.EMPTY, wiFiSignal, WiFiAdditional.EMPTY)
     }
 

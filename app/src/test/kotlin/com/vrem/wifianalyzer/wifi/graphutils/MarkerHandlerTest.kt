@@ -18,16 +18,11 @@
 package com.vrem.wifianalyzer.wifi.graphutils
 
 import android.os.Build
-import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.patrykandpatrick.vico.views.cartesian.CartesianChartView
-import com.patrykandpatrick.vico.views.cartesian.data.LineCartesianLayerModel
-import com.patrykandpatrick.vico.views.cartesian.marker.CartesianMarker
-import com.patrykandpatrick.vico.views.cartesian.marker.LineCartesianLayerMarkerTarget
-import com.patrykandpatrick.vico.views.common.Point
-import com.vrem.wifianalyzer.RobolectricUtil
-import com.vrem.wifianalyzer.wifi.detailview.WiFiDetailPopup
-import com.vrem.wifianalyzer.wifi.detailview.WiFiDetailView
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.marker.CartesianMarker
+import com.patrykandpatrick.vico.compose.cartesian.marker.LineCartesianLayerMarkerTarget
+import com.patrykandpatrick.vico.compose.common.Point
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.model.WiFiIdentifier
 import org.assertj.core.api.Assertions.assertThat
@@ -35,9 +30,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.doReturn
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
@@ -50,36 +43,29 @@ private const val CANVAS_Y = 200f
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class MarkerHandlerTest {
-    private val mainActivity = RobolectricUtil.INSTANCE.activity
-    private val chartView: CartesianChartView = CartesianChartView(mainActivity)
-    private val seriesCache: SeriesCache = mock()
-    private val wiFiDetailView: WiFiDetailView = mock()
-    private val wiFiDetailPopup: WiFiDetailPopup = mock()
     private val lineCartesianLayerMarkerTarget: LineCartesianLayerMarkerTarget = mock()
-    private val view: View = mock()
     private val lastTouch = Point(CANVAS_X, CANVAS_Y)
+    private var capturedDetails: List<WiFiDetail>? = null
 
-    private val fixture = MarkerHandler(chartView, seriesCache, wiFiDetailView, wiFiDetailPopup)
+    private val fixture = MarkerHandler(onShowWiFiDetails = { capturedDetails = it })
 
     @After
     fun tearDown() {
-        verifyNoMoreInteractions(seriesCache, wiFiDetailView, wiFiDetailPopup, lineCartesianLayerMarkerTarget, view)
+        verifyNoMoreInteractions(lineCartesianLayerMarkerTarget)
     }
 
     @Test
-    fun eventReturnsLastTouchWhenNoLineTarget() {
+    fun eventReturnsFalseWhenNoLineTarget() {
         // Arrange
         val targets: List<CartesianMarker.Target> = emptyList()
         // Act
         val actual = fixture.event(lastTouch, THRESHOLD_PX, emptyMap(), targets)
         // Assert
-        assertThat(actual).isEqualTo(lastTouch)
-        verify(wiFiDetailView, never()).makeViewDetailed(any<WiFiDetail>(), any<Int>())
-        verify(wiFiDetailPopup, never()).showSequence(any<List<View>>())
+        assertThat(actual).isFalse
     }
 
     @Test
-    fun eventReturnsLastTouchWhenEmptyPoints() {
+    fun eventReturnsFalseWhenEmptyPoints() {
         // Arrange
         val points = emptyList<LineCartesianLayerMarkerTarget.Point>()
         doReturn(CANVAS_X).whenever(lineCartesianLayerMarkerTarget).canvasX
@@ -87,79 +73,62 @@ class MarkerHandlerTest {
         // Act
         val actual = fixture.event(lastTouch, THRESHOLD_PX, emptyMap(), listOf(lineCartesianLayerMarkerTarget))
         // Assert
-        assertThat(actual).isEqualTo(lastTouch)
+        assertThat(actual).isFalse
         verify(lineCartesianLayerMarkerTarget).points
-        verifyNoMoreInteractions(lineCartesianLayerMarkerTarget)
-        verify(wiFiDetailView, never()).makeViewDetailed(any<WiFiDetail>(), any<Int>())
-        verify(wiFiDetailPopup, never()).showSequence(any<List<View>>())
     }
 
     @Test
-    fun eventReturnsNewPointWhenPointsPresent() {
-        // Arrange
-        val expected = NO_TOUCH
-        val targetPoints = withTargetPoints()
-        doReturn(CANVAS_X).whenever(lineCartesianLayerMarkerTarget).canvasX
-        doReturn(targetPoints).whenever(lineCartesianLayerMarkerTarget).points
-        // Act
-        val actual = fixture.event(lastTouch, THRESHOLD_PX, emptyMap(), listOf(lineCartesianLayerMarkerTarget))
-        // Assert
-        assertThat(actual).isEqualTo(expected)
-        verify(this.lineCartesianLayerMarkerTarget).canvasX
-        verify(this.lineCartesianLayerMarkerTarget).points
-    }
-
-    @Test
-    fun eventShowsPopupWhenDetailsMatch() {
-        // Arrange
-        val wiFiDetails = withWiFiDetails()
-        val targetPoints = withTargetPoints()
-        val pointMap = withPointMap(targetPoints, wiFiDetails)
-        val seriesData = SeriesData(graphColor = GraphColor(0xFF0000, 0x00FF00))
-        doReturn(CANVAS_X).whenever(lineCartesianLayerMarkerTarget).canvasX
-        doReturn(targetPoints).whenever(lineCartesianLayerMarkerTarget).points
-        wiFiDetails.forEach { wiFiDetail ->
-            doReturn(seriesData).whenever(seriesCache)[wiFiDetail]
-            doReturn(view).whenever(wiFiDetailView).makeViewDetailed(wiFiDetail, 0xFF0000)
-        }
-        // Act
-        val actual = fixture.event(lastTouch, THRESHOLD_PX, pointMap, listOf(lineCartesianLayerMarkerTarget))
-        // Assert
-        assertThat(actual).isEqualTo(NO_TOUCH)
-        verify(this.lineCartesianLayerMarkerTarget).canvasX
-        verify(this.lineCartesianLayerMarkerTarget).points
-        wiFiDetails.forEach { wiFiDetail ->
-            verify(seriesCache)[wiFiDetail]
-            verify(wiFiDetailView).makeViewDetailed(wiFiDetail, 0xFF0000)
-        }
-    }
-
-    @Test
-    fun eventShowsPopupWithNullColorWhenNotInCache() {
+    fun eventInvokesCallbackWhenDetailsMatch() {
         // Arrange
         val wiFiDetails = withWiFiDetails()
         val targetPoints = withTargetPoints()
         val pointMap = withPointMap(targetPoints, wiFiDetails)
         doReturn(CANVAS_X).whenever(lineCartesianLayerMarkerTarget).canvasX
         doReturn(targetPoints).whenever(lineCartesianLayerMarkerTarget).points
-        wiFiDetails.forEach { wiFiDetail ->
-            doReturn(null).whenever(seriesCache)[wiFiDetail]
-            doReturn(view).whenever(wiFiDetailView).makeViewDetailed(wiFiDetail, null)
-        }
         // Act
         val actual = fixture.event(lastTouch, THRESHOLD_PX, pointMap, listOf(lineCartesianLayerMarkerTarget))
         // Assert
-        assertThat(actual).isEqualTo(NO_TOUCH)
-        verify(lineCartesianLayerMarkerTarget).canvasX
-        verify(lineCartesianLayerMarkerTarget).points
-        wiFiDetails.forEach { wiFiDetail ->
-            verify(seriesCache)[wiFiDetail]
-            verify(wiFiDetailView).makeViewDetailed(wiFiDetail, null)
-        }
+        assertThat(actual).isTrue
+        verify(this.lineCartesianLayerMarkerTarget).canvasX
+        verify(this.lineCartesianLayerMarkerTarget).points
+        assertThat(capturedDetails).isEqualTo(wiFiDetails)
     }
 
     @Test
-    fun eventDoesNotShowPopupWhenNoMatchingDetails() {
+    fun eventInvokesCallbackWhenDetailsMatchViaSeriesList() {
+        // Arrange
+        val wiFiDetail =
+            WiFiDetail(
+                wiFiIdentifier = WiFiIdentifier("SSID1", "AA:BB:CC:DD:EE:01"),
+                wiFiSignal =
+                    com.vrem.wifianalyzer.wifi.model.WiFiSignal(
+                        2412,
+                        2412,
+                        com.vrem.wifianalyzer.wifi.model.WiFiWidth.MHZ_20,
+                        -50,
+                    ),
+            )
+        val targetPoint = withTargetPoint(2412, -50)
+        doReturn(CANVAS_X).whenever(lineCartesianLayerMarkerTarget).canvasX
+        doReturn(listOf(targetPoint)).whenever(lineCartesianLayerMarkerTarget).points
+        // Act
+        val actual =
+            fixture.event(
+                lastTouch,
+                THRESHOLD_PX,
+                emptyMap(),
+                listOf(lineCartesianLayerMarkerTarget),
+                listOf(wiFiDetail),
+            )
+        // Assert
+        assertThat(actual).isTrue
+        verify(this.lineCartesianLayerMarkerTarget).canvasX
+        verify(this.lineCartesianLayerMarkerTarget).points
+        assertThat(capturedDetails).containsExactly(wiFiDetail)
+    }
+
+    @Test
+    fun eventDoesNotInvokeCallbackWhenNoMatchingDetails() {
         // Arrange
         val targetPoints = withTargetPoints()
         doReturn(CANVAS_X).whenever(lineCartesianLayerMarkerTarget).canvasX
@@ -167,17 +136,16 @@ class MarkerHandlerTest {
         // Act
         val actual = fixture.event(lastTouch, THRESHOLD_PX, emptyMap(), listOf(lineCartesianLayerMarkerTarget))
         // Assert
-        assertThat(actual).isEqualTo(NO_TOUCH)
+        assertThat(actual).isFalse
         verify(lineCartesianLayerMarkerTarget).canvasX
         verify(lineCartesianLayerMarkerTarget).points
-        verify(wiFiDetailView, never()).makeViewDetailed(any<WiFiDetail>(), any<Int>())
-        verify(wiFiDetailPopup, never()).showSequence(any<List<View>>())
+        assertThat(capturedDetails).isNull()
     }
 
     @Test
-    fun eventDoesNotShowPopupWhenTouchOutsideYThreshold() {
-        // Arrange - touch is far in Y from the target points
-        val touchFarInY = Point(CANVAS_X, CANVAS_Y + THRESHOLD_PX + 1f)
+    fun eventDoesNotInvokeCallbackWhenTouchOutsideYThreshold() {
+        // Arrange - touch is far above in Y from the target points
+        val touchFarInY = Point(CANVAS_X, CANVAS_Y - THRESHOLD_PX - 1f)
         val wiFiDetails = withWiFiDetails()
         val targetPoints = withTargetPoints()
         val pointMap = withPointMap(targetPoints, wiFiDetails)
@@ -186,11 +154,10 @@ class MarkerHandlerTest {
         // Act
         val actual = fixture.event(touchFarInY, THRESHOLD_PX, pointMap, listOf(lineCartesianLayerMarkerTarget))
         // Assert
-        assertThat(actual).isEqualTo(NO_TOUCH)
+        assertThat(actual).isFalse
         verify(lineCartesianLayerMarkerTarget).canvasX
         verify(lineCartesianLayerMarkerTarget).points
-        verify(wiFiDetailView, never()).makeViewDetailed(any<WiFiDetail>(), any<Int>())
-        verify(wiFiDetailPopup, never()).showSequence(any<List<View>>())
+        assertThat(capturedDetails).isNull()
     }
 
     private fun withWiFiDetails(): List<WiFiDetail> =
@@ -219,7 +186,7 @@ class MarkerHandlerTest {
         x: Int,
         y: Int,
     ): LineCartesianLayerMarkerTarget.Point {
-        val entry = LineCartesianLayerModel.Entry(x, y)
-        return LineCartesianLayerMarkerTarget.Point(entry, CANVAS_Y, 0)
+        val entry = LineCartesianLayerModel.Entry(x.toDouble(), y.toDouble())
+        return LineCartesianLayerMarkerTarget.Point(entry, CANVAS_Y, androidx.compose.ui.graphics.Color.Black)
     }
 }

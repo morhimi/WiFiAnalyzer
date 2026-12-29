@@ -17,208 +17,222 @@
  */
 package com.vrem.wifianalyzer
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener
-import android.content.res.Configuration
+import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
-import com.google.android.material.navigation.NavigationView
-import com.vrem.annotation.OpenClass
-import com.vrem.util.createContext
-import com.vrem.wifianalyzer.navigation.NavigationMenu
-import com.vrem.wifianalyzer.navigation.NavigationMenuControl
-import com.vrem.wifianalyzer.navigation.NavigationMenuController
-import com.vrem.wifianalyzer.navigation.options.OptionMenu
-import com.vrem.wifianalyzer.settings.Repository
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.compose.rememberNavController
+import com.hamondev.shevery.api.SheveryPrivilege
+import com.vrem.wifianalyzer.compose.WiFiAnalyzerApp
+import com.vrem.wifianalyzer.compose.WiFiAnalyzerTheme
+import com.vrem.wifianalyzer.permission.PermissionRationaleDialog
+import com.vrem.wifianalyzer.permission.PermissionService
 import com.vrem.wifianalyzer.settings.Settings
-import com.vrem.wifianalyzer.wifi.accesspoint.ConnectionView
+import com.vrem.wifianalyzer.settings.ThemeStyle
 import com.vrem.wifianalyzer.wifi.scanner.ScannerService
+import com.vrem.wifianalyzer.wifi.shizuku.WiFiThrottleManager
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
-@OpenClass
-class MainActivity :
-    AppCompatActivity(),
-    NavigationMenuControl,
-    OnSharedPreferenceChangeListener {
-    internal lateinit var drawerNavigation: DrawerNavigation
-    internal lateinit var mainReload: MainReload
-    internal lateinit var navigationMenuController: NavigationMenuController
-    internal lateinit var optionMenu: OptionMenu
-    internal lateinit var connectionView: ConnectionView
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var settings: Settings
 
-    override fun attachBaseContext(newBase: Context) =
-        super.attachBaseContext(newBase.createContext(Settings(Repository(newBase)).languageLocale()))
+    @Inject
+    lateinit var permissionService: PermissionService
+
+    @Inject
+    lateinit var scannerService: ScannerService
+
+    @Inject
+    lateinit var wiFiThrottleManager: WiFiThrottleManager
+
+    private val shizukuPermissionListener =
+        SheveryPrivilege.OnPermissionResultListener { requestCode, grantResult ->
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (requestCode == WiFiThrottleManager.SHIZUKU_REQUEST_CODE &&
+                    grantResult == PackageManager.PERMISSION_GRANTED
+                ) {
+                    wiFiThrottleManager.onAppStart()
+                    withContext(Dispatchers.Main) {
+                        update()
+                    }
+                } else {
+                    wiFiThrottleManager.refreshStatus()
+                }
+            }
+        }
+
+    private val shizukuBinderReceivedListener =
+        SheveryPrivilege.OnBinderReceivedListener {
+            lifecycleScope.launch(Dispatchers.IO) {
+                wiFiThrottleManager.refreshStatus()
+                if (settings.shizukuThrottle()) {
+                    wiFiThrottleManager.onAppStart()
+                    withContext(Dispatchers.Main) {
+                        update()
+                    }
+                }
+            }
+        }
+
+    private val shizukuBinderDeadListener =
+        SheveryPrivilege.OnBinderDeadListener {
+            lifecycleScope.launch(Dispatchers.IO) {
+                wiFiThrottleManager.onAppStop()
+            }
+        }
+
+    private var showPermissionRationale by mutableStateOf(false)
+    private var permissionRequested = false
+
+    internal val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val allGranted = permissions.values.all { it }
+            if (allGranted) {
+                if (!permissionService.locationEnabled()) {
+                    startLocationSettings()
+                }
+                scannerService.resume()
+                update()
+            } else {
+                scannerService.pause()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val mainContext = MainContext.INSTANCE
-        mainContext.initialize(this, largeScreen)
-
-        val settings = mainContext.settings
-        settings.initializeDefaultValues()
-        settings.themeStyle().setTheme(this)
-
-        mainReload = MainReload(settings)
-
-        super.onCreate(savedInstanceState)
         installSplashScreen()
-        setContentView(R.layout.main_activity)
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
-        settings.registerOnSharedPreferenceChangeListener(this)
-        optionMenu = OptionMenu()
+        setContent {
+            val settingsData by settings.settingsData.collectAsStateWithLifecycle()
+            val isDark =
+                when (settingsData.themeStyle) {
+                    ThemeStyle.DARK, ThemeStyle.BLACK -> true
+                    ThemeStyle.LIGHT -> false
+                    ThemeStyle.SYSTEM -> isSystemInDarkTheme()
+                }
 
-        keepScreenOn()
+            DisposableEffect(settingsData.keepScreenOn) {
+                keepScreenOn()
+                onDispose {}
+            }
 
-        val toolbar = setupToolbar()
-        drawerNavigation = DrawerNavigation(this, toolbar)
-        drawerNavigation.create()
+            if (showPermissionRationale) {
+                PermissionRationaleDialog(
+                    onConfirm = {
+                        showPermissionRationale = false
+                        permissionLauncher.launch(permissionService.permissions())
+                    },
+                    onDismiss = {
+                        showPermissionRationale = false
+                        scannerService.pause()
+                    },
+                )
+            }
 
-        navigationMenuController = NavigationMenuController(this)
-        navigationMenuController.currentNavigationMenu(settings.selectedMenu())
-        onNavigationItemSelected(currentMenuItem())
-
-        connectionView = ConnectionView(this)
-
-        onBackPressedDispatcher.addCallback(this, MainActivityBackPressed(this))
-    }
-
-    public override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        drawerNavigation.syncState()
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        drawerNavigation.onConfigurationChanged(newConfig)
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (!MainContext.INSTANCE.permissionService.granted(requestCode, grantResults)) {
-            finish()
-        }
-    }
-
-    private val largeScreen: Boolean
-        get() {
-            val configuration = resources.configuration
-            val screenLayoutSize = configuration.screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK
-            return screenLayoutSize == Configuration.SCREENLAYOUT_SIZE_LARGE ||
-                screenLayoutSize == Configuration.SCREENLAYOUT_SIZE_XLARGE
+            WiFiAnalyzerTheme(
+                themeStyle = settingsData.themeStyle,
+                darkTheme = isDark,
+                dynamicColor = settingsData.dynamicColor,
+            ) {
+                val controller = rememberNavController()
+                WiFiAnalyzerApp(navController = controller)
+            }
         }
 
-    override fun onSharedPreferenceChanged(
-        sharedPreferences: SharedPreferences,
-        key: String?,
-    ) {
-        val mainContext = MainContext.INSTANCE
-        if (mainReload.shouldReload(mainContext.settings)) {
-            MainContext.INSTANCE.scannerService.stop()
-            recreate()
-        } else {
-            keepScreenOn()
-            update()
+        runCatching {
+            SheveryPrivilege.addPermissionResultListener(shizukuPermissionListener)
+            SheveryPrivilege.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+            SheveryPrivilege.addBinderDeadListener(shizukuBinderDeadListener)
+            SheveryPrivilege.connectAsync(this)
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                settings.settingsData.collectLatest { settingsData ->
+                    withContext(Dispatchers.IO) {
+                        wiFiThrottleManager.onSettingChanged(settingsData.shizukuThrottle)
+                    }
+                    update()
+                }
+            }
         }
     }
 
     fun update() {
-        MainContext.INSTANCE.scannerService.update()
-        updateActionBar()
-    }
-
-    override fun onNavigationItemSelected(menuItem: MenuItem): Boolean {
-        closeDrawer()
-        val currentNavigationMenu = NavigationMenu.find(menuItem.itemId)
-        currentNavigationMenu.activateNavigationMenu(this)
-        return true
-    }
-
-    fun closeDrawer(): Boolean {
-        val drawer = findViewById<DrawerLayout>(R.id.drawer_layout)
-        if (drawer.isDrawerOpen(GravityCompat.START)) {
-            drawer.closeDrawer(GravityCompat.START)
-            return true
-        }
-        return false
+        scannerService.update()
     }
 
     public override fun onPause() {
-        val scannerService: ScannerService = MainContext.INSTANCE.scannerService
         scannerService.pause()
-        scannerService.unregister(connectionView)
-        updateActionBar()
         super.onPause()
     }
 
     public override fun onResume() {
         super.onResume()
-        val scannerService: ScannerService = MainContext.INSTANCE.scannerService
-        if (MainContext.INSTANCE.permissionService.permissionGranted()) {
-            if (!MainContext.INSTANCE.permissionService.locationEnabled()) {
-                startLocationSettings()
-            }
+        if (permissionService.enabled()) {
             scannerService.resume()
         } else {
             scannerService.pause()
         }
-        updateActionBar()
-        scannerService.register(connectionView)
     }
 
     public override fun onStop() {
-        MainContext.INSTANCE.scannerService.stop()
-        updateActionBar()
+        lifecycleScope.launch(Dispatchers.IO) {
+            wiFiThrottleManager.onAppStop()
+        }
+        scannerService.stop()
         super.onStop()
     }
 
     public override fun onStart() {
         super.onStart()
-        if (MainContext.INSTANCE.permissionService.permissionGranted()) {
-            if (!MainContext.INSTANCE.permissionService.locationEnabled()) {
-                startLocationSettings()
-            }
-            MainContext.INSTANCE.scannerService.resume()
-        } else {
-            MainContext.INSTANCE.permissionService.check()
+        lifecycleScope.launch(Dispatchers.IO) {
+            wiFiThrottleManager.onAppStart()
         }
-        updateActionBar()
+        if (permissionService.permissionGranted()) {
+            if (permissionService.locationEnabled()) {
+                scannerService.resume()
+            } else {
+                scannerService.pause()
+            }
+        } else {
+            scannerService.pause()
+            if (!permissionRequested) {
+                permissionRequested = true
+                showPermissionRationale = true
+            }
+        }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        optionMenu.create(this, menu)
-        updateActionBar()
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        optionMenu.select(item)
-        updateActionBar()
-        return true
-    }
-
-    fun updateActionBar() = currentNavigationMenu().activateOptions(this)
-
-    override fun currentMenuItem(): MenuItem = navigationMenuController.currentMenuItem()
-
-    override fun currentNavigationMenu(): NavigationMenu = navigationMenuController.currentNavigationMenu()
-
-    override fun currentNavigationMenu(navigationMenu: NavigationMenu) {
-        navigationMenuController.currentNavigationMenu(navigationMenu)
-        MainContext.INSTANCE.settings.saveSelectedMenu(navigationMenu)
-    }
-
-    override fun navigationView(): NavigationView = navigationMenuController.drawerNavigationView
-
-    fun mainConnectionVisibility(visibility: Int) {
-        findViewById<View>(R.id.main_connection).visibility = visibility
+    override fun onDestroy() {
+        runCatching {
+            SheveryPrivilege.removePermissionResultListener(shizukuPermissionListener)
+            SheveryPrivilege.removeBinderReceivedListener(shizukuBinderReceivedListener)
+            SheveryPrivilege.removeBinderDeadListener(shizukuBinderDeadListener)
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            wiFiThrottleManager.onAppExit()
+        }
+        super.onDestroy()
     }
 }

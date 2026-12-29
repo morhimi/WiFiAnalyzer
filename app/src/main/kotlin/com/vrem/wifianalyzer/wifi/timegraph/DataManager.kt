@@ -17,13 +17,11 @@
  */
 package com.vrem.wifianalyzer.wifi.timegraph
 
-import com.vrem.annotation.OpenClass
 import com.vrem.wifianalyzer.wifi.graphutils.DataPoint
 import com.vrem.wifianalyzer.wifi.graphutils.GraphWrapper
 import com.vrem.wifianalyzer.wifi.graphutils.MAX_SCAN_COUNT
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 
-@OpenClass
 internal class DataManager(
     private val timeGraphCache: TimeGraphCache = TimeGraphCache(),
 ) {
@@ -42,7 +40,7 @@ internal class DataManager(
         wiFiDetails: List<WiFiDetail>,
         levelMax: Int,
     ): Set<WiFiDetail> {
-        val inOrder: Set<WiFiDetail> = wiFiDetails.toSet()
+        val inOrder: Set<WiFiDetail> = wiFiDetails.filter { it.wiFiSignal.level < 0 }.toSet()
         inOrder.forEach { addData(graphWrapper, it, levelMax) }
         adjustData(graphWrapper, inOrder)
         graphWrapper.flushData()
@@ -63,7 +61,10 @@ internal class DataManager(
         timeGraphCache.clear()
     }
 
-    fun newSeries(wiFiDetails: Set<WiFiDetail>): Set<WiFiDetail> = wiFiDetails.plus(timeGraphCache.active())
+    fun newSeries(wiFiDetails: Set<WiFiDetail>): Set<WiFiDetail> {
+        val seen = wiFiDetails.mapTo(mutableSetOf()) { it.wiFiIdentifier }
+        return wiFiDetails + timeGraphCache.active().filterNot { it.wiFiIdentifier in seen }
+    }
 
     fun addData(
         graphWrapper: GraphWrapper,

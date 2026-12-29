@@ -17,25 +17,19 @@
  */
 package com.vrem.wifianalyzer.wifi.timegraph
 
+import android.content.Context
 import android.graphics.Paint
-import android.view.View
-import com.patrykandpatrick.vico.views.cartesian.AutoScrollCondition
-import com.patrykandpatrick.vico.views.cartesian.CartesianChartView
-import com.patrykandpatrick.vico.views.cartesian.CartesianDrawingContext
-import com.patrykandpatrick.vico.views.cartesian.Scroll
-import com.patrykandpatrick.vico.views.cartesian.ScrollHandler
-import com.patrykandpatrick.vico.views.cartesian.Zoom
-import com.patrykandpatrick.vico.views.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.views.cartesian.data.CartesianLayerRangeProvider
-import com.patrykandpatrick.vico.views.common.data.ExtraStore
-import com.vrem.annotation.OpenClass
-import com.vrem.wifianalyzer.MainContext
-import com.vrem.wifianalyzer.R
-import com.vrem.wifianalyzer.settings.Settings
-import com.vrem.wifianalyzer.settings.ThemeStyle
+import androidx.compose.ui.unit.sp
+import com.patrykandpatrick.vico.compose.cartesian.AutoScrollCondition
+import com.patrykandpatrick.vico.compose.cartesian.CartesianDrawingContext
+import com.patrykandpatrick.vico.compose.cartesian.Scroll
+import com.patrykandpatrick.vico.compose.cartesian.Zoom
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
+import com.patrykandpatrick.vico.compose.common.data.ExtraStore
+import com.vrem.wifianalyzer.settings.SettingsData
 import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import com.vrem.wifianalyzer.wifi.graphutils.DataPoint
-import com.vrem.wifianalyzer.wifi.graphutils.GraphBuilder
+import com.vrem.wifianalyzer.wifi.graphutils.GraphColors
 import com.vrem.wifianalyzer.wifi.graphutils.GraphNotifier
 import com.vrem.wifianalyzer.wifi.graphutils.GraphViewport
 import com.vrem.wifianalyzer.wifi.graphutils.GraphWrapper
@@ -46,12 +40,15 @@ import com.vrem.wifianalyzer.wifi.graphutils.SeriesData
 import com.vrem.wifianalyzer.wifi.graphutils.SeriesLabel
 import com.vrem.wifianalyzer.wifi.graphutils.canvasY
 import com.vrem.wifianalyzer.wifi.model.WiFiData
+import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.predicate.Predicate
 import com.vrem.wifianalyzer.wifi.predicate.makeOtherPredicate
 
 private const val NUM_X_TIME = 21
 
-internal class TimeLayerRangeProvider : CartesianLayerRangeProvider {
+internal class TimeLayerRangeProvider(
+    private val graphMaximumY: Int = -20,
+) : CartesianLayerRangeProvider {
     override fun getMinX(
         minX: Double,
         maxX: Double,
@@ -77,9 +74,7 @@ internal class TimeLayerRangeProvider : CartesianLayerRangeProvider {
         minY: Double,
         maxY: Double,
         extraStore: ExtraStore,
-    ) = MainContext.INSTANCE.settings
-        .graphMaximumY()
-        .toDouble()
+    ) = graphMaximumY.toDouble()
 }
 
 internal fun calculateLabelPosition(
@@ -90,53 +85,56 @@ internal fun calculateLabelPosition(
     val point = seriesData.dataPoints.last()
     if (point.y <= MIN_Y) return null
     return with(context) {
-        val canvasX = layerBounds.right - spToPx(2f)
+        val canvasX = layerBounds.right - with(density) { 2.sp.toPx() }
         LabelPosition(canvasX, canvasY(point), Paint.Align.RIGHT)
     }
 }
 
-internal fun makeGraph(
-    mainContext: MainContext,
-    graphMaximumY: Int,
-    themeStyle: ThemeStyle,
-): CartesianChartView =
-    GraphBuilder(graphMaximumY, themeStyle)
-        .setItemPlacer(HorizontalAxis.ItemPlacer.aligned(spacing = { 2 }, shiftExtremeLines = false))
-        .setVerticalTitle(mainContext.resources.getString(R.string.graph_axis_y))
-        .setHorizontalTitle(mainContext.resources.getString(R.string.graph_time_axis_x))
-        .build(mainContext.context, false)
-
-internal fun makeGraphWrapper(): GraphWrapper {
-    val mainContext = MainContext.INSTANCE
-    val settings = mainContext.settings
-    val configuration = mainContext.configuration
-    val themeStyle = settings.themeStyle()
-    val graphMaximumY = settings.graphMaximumY()
-    val chartView = makeGraph(mainContext, graphMaximumY, themeStyle)
+internal fun makeGraphWrapper(
+    context: Context? = null,
+    graphMaximumY: Int = -20,
+    onShowWiFiDetails: (List<WiFiDetail>) -> Unit = {},
+): GraphWrapper {
     val seriesLabel = SeriesLabel(::calculateLabelPosition)
-    val scrollHandler = ScrollHandler(true, Scroll.Absolute.End, Scroll.Absolute.End, AutoScrollCondition.OnModelGrowth)
     val graphViewport =
         GraphViewport(
-            rangeProvider = TimeLayerRangeProvider(),
-            scrollHandler = scrollHandler,
+            rangeProvider = TimeLayerRangeProvider(graphMaximumY),
             placeholderDataPoints = (0..NUM_X_TIME).map { DataPoint(it, MIN_Y) },
+            scrollEnabled = true,
+            initialScroll = Scroll.Absolute.End,
+            autoScrollCondition = AutoScrollCondition.OnModelGrowth,
             initialZoom = Zoom.x(NUM_X_TIME.toDouble()),
         )
-    val graphWrapper = GraphWrapper(graphViewport, chartView, seriesLabel)
-    configuration.size = graphWrapper.size(graphWrapper.calculateGraphType())
-    return graphWrapper
+    return GraphWrapper(
+        graphViewport = graphViewport,
+        seriesLabel = seriesLabel,
+        graphColors = GraphColors(context),
+        onShowWiFiDetails = onShowWiFiDetails,
+    )
 }
 
-@OpenClass
 internal class TimeGraph(
     private val wiFiBand: WiFiBand,
     private val dataManager: DataManager = DataManager(),
-    private val graphWrapper: GraphWrapper = makeGraphWrapper(),
+    internal val graphWrapper: GraphWrapper,
 ) : GraphNotifier {
+    constructor(
+        wiFiBand: WiFiBand,
+        context: Context? = null,
+        onShowWiFiDetails: (List<WiFiDetail>) -> Unit = {},
+    ) : this(
+        wiFiBand = wiFiBand,
+        dataManager = DataManager(),
+        graphWrapper = makeGraphWrapper(context, onShowWiFiDetails = onShowWiFiDetails),
+    )
+
     private var wasSelected: Boolean = false
 
-    override fun update(wiFiData: WiFiData) {
-        if (!selected()) {
+    override fun update(
+        wiFiData: WiFiData,
+        settingsData: SettingsData,
+    ) {
+        if (!selected(settingsData)) {
             wasSelected = false
             graphWrapper.gone()
             return
@@ -145,22 +143,18 @@ internal class TimeGraph(
             dataManager.reset(graphWrapper)
         }
         wasSelected = true
-        val mainContext = MainContext.INSTANCE
-        val settings = mainContext.settings
-        val sortBy = settings.sortBy()
-        val levelMax = settings.graphMaximumY()
-        val predicate = predicate(settings)
+        val sortBy = settingsData.sortBy
+        val levelMax = settingsData.graphMaximumY
+        val predicate = predicate(settingsData)
         val wiFiDetails = wiFiData.wiFiDetails(predicate, sortBy)
         val newSeries = dataManager.addSeriesData(graphWrapper, wiFiDetails, levelMax)
         graphWrapper.removeSeries(newSeries)
         graphWrapper.show()
     }
 
-    fun predicate(settings: Settings): Predicate = makeOtherPredicate(settings)
+    fun predicate(settingsData: SettingsData): Predicate = makeOtherPredicate(settingsData)
 
-    private fun selected(): Boolean = wiFiBand == MainContext.INSTANCE.settings.wiFiBand()
-
-    override fun graph(): View = graphWrapper.chartView
+    private fun selected(settingsData: SettingsData): Boolean = wiFiBand == settingsData.wiFiBand
 
     override fun destroy() = graphWrapper.destroy()
 }

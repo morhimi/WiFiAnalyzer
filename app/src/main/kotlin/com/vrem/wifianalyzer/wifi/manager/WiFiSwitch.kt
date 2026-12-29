@@ -17,35 +17,35 @@
  */
 package com.vrem.wifianalyzer.wifi.manager
 
+import android.content.Context
+import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.provider.Settings
 import androidx.annotation.RequiresApi
-import com.vrem.annotation.OpenClass
 import com.vrem.util.buildMinVersionQ
-import com.vrem.wifianalyzer.MainContext
-import com.vrem.wifianalyzer.startWiFiSettings
 
-@OpenClass
 class WiFiSwitch(
     private val wifiManager: WifiManager,
+    private val context: Context,
 ) {
     fun on(): Boolean = enable(true)
 
     fun off(): Boolean = enable(false)
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    fun startWiFiSettings(): Unit = MainContext.INSTANCE.mainActivity.startWiFiSettings()
+    fun startWiFiSettings() {
+        val intent =
+            Intent(Settings.Panel.ACTION_WIFI).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+        context.startActivity(intent)
+    }
 
     fun minVersionQ(): Boolean = buildMinVersionQ()
 
-    private fun enable(enabled: Boolean): Boolean =
-        if (minVersionQ()) enableWiFiAndroidQ() else enableWiFiLegacy(enabled)
+    private fun enable(enabled: Boolean): Boolean = if (minVersionQ()) false else enableWiFiLegacy(enabled)
 
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun enableWiFiAndroidQ(): Boolean {
-        startWiFiSettings()
-        return true
-    }
-
+    @Suppress("DEPRECATION")
     private fun enableWiFiLegacy(enabled: Boolean): Boolean = wifiManager.setWifiEnabled(enabled)
 }

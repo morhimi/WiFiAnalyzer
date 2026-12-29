@@ -19,28 +19,33 @@ package com.vrem.wifianalyzer.wifi.graphutils
 
 import android.content.Context
 import android.content.res.Resources
-import com.vrem.wifianalyzer.MainContextHelper
+import android.os.Build
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vrem.wifianalyzer.R
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.Config
 
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class GraphColorsTest {
     private val resources: Resources = mock()
     private val context: Context = mock()
-    private val fixture = GraphColors()
+    private lateinit var fixture: GraphColors
 
     @Before
     fun setUp() {
-        val mainActivity = MainContextHelper.INSTANCE.mainActivity
-        whenever(mainActivity.applicationContext).thenReturn(context)
         whenever(context.resources).thenReturn(resources)
         whenever(resources.getStringArray(R.array.graph_colors)).thenReturn(withColors())
+        fixture = GraphColors(context)
     }
 
     @After
@@ -49,7 +54,6 @@ class GraphColorsTest {
         verify(resources).getStringArray(R.array.graph_colors)
         verifyNoMoreInteractions(context)
         verifyNoMoreInteractions(resources)
-        MainContextHelper.INSTANCE.restore()
     }
 
     @Test
@@ -61,52 +65,64 @@ class GraphColorsTest {
         assertThat(fixture.graphColor()).isEqualTo(graphColors[1])
         assertThat(fixture.graphColor()).isEqualTo(graphColors[0])
         assertThat(fixture.graphColor()).isEqualTo(graphColors[2])
+        assertThat(fixture.graphColor()).isEqualTo(graphColors[1])
+        assertThat(fixture.graphColor()).isEqualTo(graphColors[0])
     }
 
     @Test
-    fun addColorAddsColorToAvailablePool() {
+    fun addColorAddsNewColor() {
         // setup
         val graphColors = withGraphColors()
-        val expected = graphColors[2]
-        // validate & execute
-        assertThat(fixture.graphColor()).isEqualTo(expected)
-        fixture.addColor(expected.primary)
-        assertThat(fixture.graphColor()).isEqualTo(expected)
-    }
-
-    @Test
-    fun addColorDoesNotAddExistingColor() {
-        // setup
-        val graphColors = withGraphColors()
-        val expected = graphColors[2]
-        // validate & execute
-        assertThat(fixture.graphColor()).isEqualTo(expected)
-        fixture.addColor(expected.primary)
-        fixture.addColor(expected.primary)
-        assertThat(fixture.graphColor()).isEqualTo(expected)
-    }
-
-    @Test
-    fun addColorWithNonExistingColor() {
-        // setup
-        val size = fixture.graphColor()
+        val expected = graphColors[1]
         // execute
-        fixture.addColor(123)
+        fixture.addColor(expected.primary)
         // validate
-        assertThat(fixture.graphColor()).isNotEqualTo(size)
+        assertThat(fixture.graphColor()).isEqualTo(expected)
+        assertThat(fixture.graphColor()).isEqualTo(graphColors[2])
     }
 
     @Test
-    fun graphColorCyclesThroughColors() {
+    fun addColorDoesNotAddColorIfItDoesNotExist() {
+        // setup
+        val graphColors = withGraphColors()
+        val expected = graphColors[2]
+        // execute
+        fixture.addColor(0x000000)
+        // validate
+        assertThat(fixture.graphColor()).isEqualTo(expected)
+        assertThat(fixture.graphColor()).isEqualTo(graphColors[1])
+    }
+
+    @Test
+    fun addColorDoesNotAddColorIfItAlreadyExists() {
         // setup
         val graphColors = withGraphColors()
         val expected = graphColors[1]
         val original = fixture.graphColor()
         // execute
-        val actual = fixture.graphColor()
+        fixture.addColor(expected.primary)
         // validate
-        assertThat(actual).isEqualTo(expected)
-        assertThat(original).isEqualTo(graphColors[2])
+        assertThat(fixture.graphColor()).isEqualTo(expected)
+        assertThat(fixture.graphColor()).isEqualTo(graphColors[0])
+    }
+
+    @Test
+    fun nullContextUsesDefaultColorsAndConnectedColor() {
+        val nullContextColors = GraphColors(null)
+        val defaultColors = GraphColors()
+        assertThat(nullContextColors.connectedColor).isEqualTo(DEFAULT_CONNECTED_COLOR)
+        assertThat(nullContextColors.graphColor()).isEqualTo(DEFAULT_GRAPH_COLORS.first())
+        assertThat(defaultColors.connectedColor).isEqualTo(DEFAULT_CONNECTED_COLOR)
+        assertThat(defaultColors.graphColor()).isEqualTo(DEFAULT_GRAPH_COLORS.first())
+        assertThat(fixture.graphColor()).isNotNull()
+    }
+
+    @Test
+    fun connectedColorWithRealContext() {
+        val realContext = ApplicationProvider.getApplicationContext<Context>()
+        val realColors = GraphColors(realContext)
+        assertThat(realColors.connectedColor).isNotEqualTo(GraphColor(0, 0))
+        assertThat(fixture.graphColor()).isNotNull()
     }
 
     private fun withColors(): Array<String> =

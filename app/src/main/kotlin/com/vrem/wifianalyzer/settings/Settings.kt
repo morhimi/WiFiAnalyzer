@@ -17,16 +17,8 @@
  */
 package com.vrem.wifianalyzer.settings
 
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener
-import com.vrem.annotation.OpenClass
-import com.vrem.util.buildMinVersionQ
-import com.vrem.util.defaultCountryCode
-import com.vrem.util.defaultLanguageTag
 import com.vrem.util.findByLanguageTag
-import com.vrem.util.findOne
-import com.vrem.util.findSet
 import com.vrem.util.ordinals
-import com.vrem.wifianalyzer.R
 import com.vrem.wifianalyzer.navigation.MAIN_NAVIGATION
 import com.vrem.wifianalyzer.navigation.NavigationMenu
 import com.vrem.wifianalyzer.wifi.accesspoint.AccessPointViewType
@@ -36,125 +28,182 @@ import com.vrem.wifianalyzer.wifi.model.GroupBy
 import com.vrem.wifianalyzer.wifi.model.Security
 import com.vrem.wifianalyzer.wifi.model.SortBy
 import com.vrem.wifianalyzer.wifi.model.Strength
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.enums.EnumEntries
 
-@OpenClass
 class Settings(
-    private val repository: Repository,
+    private val settingsRepository: SettingsRepository,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
-    fun initializeDefaultValues() {
-        repository.initializeDefaultValues()
-    }
+    private val dataFlow = settingsRepository.settingsData
+    private val _settingsData = MutableStateFlow(SettingsData())
+    val settingsData: StateFlow<SettingsData> = _settingsData.asStateFlow()
 
-    fun registerOnSharedPreferenceChangeListener(
-        onSharedPreferenceChangeListener: OnSharedPreferenceChangeListener,
-    ): Unit = repository.registerOnSharedPreferenceChangeListener(onSharedPreferenceChangeListener)
-
-    fun scanSpeed(): Int =
-        repository.stringAsInteger(
-            R.string.scan_speed_key,
-            repository.stringAsInteger(R.string.scan_speed_default, SCAN_SPEED_DEFAULT),
-        )
-
-    fun cacheOff(): Boolean =
-        repository.boolean(R.string.cache_off_key, repository.resourceBoolean(R.bool.cache_off_default))
-
-    fun graphMaximumY(): Int {
-        val defaultValue = repository.stringAsInteger(R.string.graph_maximum_y_default, GRAPH_Y_DEFAULT)
-        val result = repository.stringAsInteger(R.string.graph_maximum_y_key, defaultValue)
-        return result * GRAPH_Y_MULTIPLIER
-    }
-
-    fun wiFiBand(wiFiBand: WiFiBand): Unit = repository.save(R.string.wifi_band_key, wiFiBand.ordinal)
-
-    fun countryCode(): String = repository.string(R.string.country_code_key, defaultCountryCode())
-
-    fun languageLocale(): Locale {
-        val defaultLanguageTag = defaultLanguageTag()
-        val languageTag = repository.string(R.string.language_key, defaultLanguageTag)
-        return findByLanguageTag(languageTag)
-    }
-
-    fun sortBy(): SortBy = settingsFind(SortBy.entries, R.string.sort_by_key, SortBy.STRENGTH)
-
-    fun groupBy(): GroupBy = settingsFind(GroupBy.entries, R.string.group_by_key, GroupBy.NONE)
-
-    fun accessPointView(): AccessPointViewType =
-        settingsFind(AccessPointViewType.entries, R.string.ap_view_key, AccessPointViewType.COMPLETE)
-
-    fun connectionViewType(): ConnectionViewType =
-        settingsFind(ConnectionViewType.entries, R.string.connection_view_key, ConnectionViewType.COMPACT)
-
-    fun wiFiBand(): WiFiBand = settingsFind(WiFiBand.entries, R.string.wifi_band_key, WiFiBand.GHZ2)
-
-    fun wiFiOffOnExit(): Boolean =
-        if (buildMinVersionQ()) {
-            false
-        } else {
-            repository.boolean(
-                R.string.wifi_off_on_exit_key,
-                repository.resourceBoolean(R.bool.wifi_off_on_exit_default),
-            )
+    init {
+        scope.launch {
+            dataFlow.collectLatest { data ->
+                _settingsData.value = data
+            }
         }
+    }
 
-    fun keepScreenOn(): Boolean =
-        repository.boolean(R.string.keep_screen_on_key, repository.resourceBoolean(R.bool.keep_screen_on_default))
+    // Reactive / Synchronous snapshot accessors
+    fun scanSpeed(): Int = settingsData.value.scanSpeed
 
-    fun themeStyle(): ThemeStyle = settingsFind(ThemeStyle.entries, R.string.theme_key, ThemeStyle.DARK)
+    fun cacheOff(): Boolean = settingsData.value.cacheOff
 
-    fun selectedMenu(): NavigationMenu =
-        settingsFind(NavigationMenu.entries, R.string.selected_menu_key, NavigationMenu.ACCESS_POINTS)
+    fun graphMaximumY(): Int = settingsData.value.graphMaximumY
+
+    fun countryCode(): String = settingsData.value.countryCode
+
+    fun languageLocale(): Locale = settingsData.value.languageLocale
+
+    fun sortBy(): SortBy = settingsData.value.sortBy
+
+    fun groupBy(): GroupBy = settingsData.value.groupBy
+
+    fun accessPointView(): AccessPointViewType = settingsData.value.accessPointView
+
+    fun connectionViewType(): ConnectionViewType = settingsData.value.connectionViewType
+
+    fun wiFiBand(): WiFiBand = settingsData.value.wiFiBand
+
+    fun wiFiOffOnExit(): Boolean = settingsData.value.wiFiOffOnExit
+
+    fun keepScreenOn(): Boolean = settingsData.value.keepScreenOn
+
+    fun themeStyle(): ThemeStyle = settingsData.value.themeStyle
+
+    fun dynamicColor(): Boolean = settingsData.value.dynamicColor
+
+    fun shizukuThrottle(): Boolean = settingsData.value.shizukuThrottle
+
+    fun selectedMenu(): NavigationMenu = settingsData.value.selectedMenu
+
+    fun findSSIDs(): Set<String> = settingsData.value.filterSsids
+
+    fun findWiFiBands(): Set<WiFiBand> = settingsData.value.filterWiFiBands
+
+    fun findStrengths(): Set<Strength> = settingsData.value.filterStrengths
+
+    fun findSecurities(): Set<Security> = settingsData.value.filterSecurities
+
+    // Update / Save methods
+    fun wiFiBand(wiFiBand: WiFiBand) {
+        _settingsData.update { it.copy(wiFiBand = wiFiBand) }
+        scope.launch { settingsRepository.updateWiFiBand(wiFiBand.ordinal) }
+    }
 
     fun saveSelectedMenu(navigationMenu: NavigationMenu) {
         if (MAIN_NAVIGATION.contains(navigationMenu)) {
-            repository.save(R.string.selected_menu_key, navigationMenu.ordinal)
+            _settingsData.update { it.copy(selectedMenu = navigationMenu) }
+            scope.launch { settingsRepository.updateSelectedMenu(navigationMenu.ordinal) }
         }
     }
 
-    fun findSSIDs(): Set<String> = repository.stringSet(R.string.filter_ssid_key, setOf())
-
-    fun saveSSIDs(values: Set<String>): Unit = repository.saveStringSet(R.string.filter_ssid_key, values)
-
-    fun findWiFiBands(): Set<WiFiBand> = settingsFindSet(WiFiBand.entries, R.string.filter_wifi_band_key, WiFiBand.GHZ2)
-
-    fun saveWiFiBands(values: Set<WiFiBand>): Unit = settingsSaveSet(R.string.filter_wifi_band_key, values)
-
-    fun findStrengths(): Set<Strength> = settingsFindSet(Strength.entries, R.string.filter_strength_key, Strength.FOUR)
-
-    fun saveStrengths(values: Set<Strength>): Unit = settingsSaveSet(R.string.filter_strength_key, values)
-
-    fun findSecurities(): Set<Security> = settingsFindSet(Security.entries, R.string.filter_security_key, Security.NONE)
-
-    fun saveSecurities(values: Set<Security>): Unit = settingsSaveSet(R.string.filter_security_key, values)
-
-    private fun <T : Enum<T>> settingsFind(
-        values: EnumEntries<T>,
-        key: Int,
-        defaultValue: T,
-    ): T {
-        val value = repository.stringAsInteger(key, defaultValue.ordinal)
-        return findOne(values, value, defaultValue)
+    fun saveSSIDs(values: Set<String>) {
+        _settingsData.update { it.copy(filterSsids = values) }
+        scope.launch { settingsRepository.updateFilterSsids(values) }
     }
 
-    private fun <T : Enum<T>> settingsFindSet(
-        values: EnumEntries<T>,
-        key: Int,
-        defaultValue: T,
-    ): Set<T> {
-        val ordinalDefault = ordinals(values)
-        val ordinalSaved = repository.stringSet(key, ordinalDefault)
-        return findSet(values, ordinalSaved, defaultValue)
+    fun saveWiFiBands(values: Set<WiFiBand>) {
+        _settingsData.update { it.copy(filterWiFiBands = values) }
+        scope.launch { settingsRepository.updateFilterWiFiBands(ordinals(values)) }
     }
 
-    private fun <T : Enum<T>> settingsSaveSet(
-        key: Int,
-        values: Set<T>,
-    ): Unit = repository.saveStringSet(key, ordinals(values))
+    fun saveStrengths(values: Set<Strength>) {
+        _settingsData.update { it.copy(filterStrengths = values) }
+        scope.launch { settingsRepository.updateFilterStrengths(ordinals(values)) }
+    }
+
+    fun saveSecurities(values: Set<Security>) {
+        _settingsData.update { it.copy(filterSecurities = values) }
+        scope.launch { settingsRepository.updateFilterSecurities(ordinals(values)) }
+    }
+
+    fun updateScanSpeed(scanSpeed: Int) {
+        _settingsData.update { it.copy(scanSpeed = scanSpeed) }
+        scope.launch { settingsRepository.updateScanSpeed(scanSpeed.toString()) }
+    }
+
+    fun updateCacheOff(cacheOff: Boolean) {
+        _settingsData.update { it.copy(cacheOff = cacheOff) }
+        scope.launch { settingsRepository.updateCacheOff(cacheOff) }
+    }
+
+    fun updateGraphMaximumY(graphMaximumY: Int) {
+        _settingsData.update { it.copy(graphMaximumY = graphMaximumY) }
+        scope.launch { settingsRepository.updateGraphMaximumY((graphMaximumY / GRAPH_Y_MULTIPLIER).toString()) }
+    }
+
+    fun updateCountryCode(countryCode: String) {
+        _settingsData.update { it.copy(countryCode = countryCode) }
+        scope.launch { settingsRepository.updateCountryCode(countryCode) }
+    }
+
+    fun updateLanguage(languageTag: String) {
+        _settingsData.update { it.copy(languageLocale = findByLanguageTag(languageTag)) }
+        scope.launch { settingsRepository.updateLanguage(languageTag) }
+    }
+
+    fun updateSortBy(sortBy: SortBy) {
+        _settingsData.update { it.copy(sortBy = sortBy) }
+        scope.launch { settingsRepository.updateSortBy(sortBy.ordinal) }
+    }
+
+    fun updateGroupBy(groupBy: GroupBy) {
+        _settingsData.update { it.copy(groupBy = groupBy) }
+        scope.launch { settingsRepository.updateGroupBy(groupBy.ordinal) }
+    }
+
+    fun updateAccessPointView(accessPointView: AccessPointViewType) {
+        _settingsData.update { it.copy(accessPointView = accessPointView) }
+        scope.launch { settingsRepository.updateApView(accessPointView.ordinal) }
+    }
+
+    fun updateConnectionView(connectionViewType: ConnectionViewType) {
+        _settingsData.update { it.copy(connectionViewType = connectionViewType) }
+        scope.launch { settingsRepository.updateConnectionView(connectionViewType.ordinal) }
+    }
+
+    fun updateWiFiOffOnExit(wiFiOffOnExit: Boolean) {
+        _settingsData.update { it.copy(wiFiOffOnExit = wiFiOffOnExit) }
+        scope.launch { settingsRepository.updateWiFiOffOnExit(wiFiOffOnExit) }
+    }
+
+    fun updateKeepScreenOn(keepScreenOn: Boolean) {
+        _settingsData.update { it.copy(keepScreenOn = keepScreenOn) }
+        scope.launch { settingsRepository.updateKeepScreenOn(keepScreenOn) }
+    }
+
+    fun updateTheme(themeStyle: ThemeStyle) {
+        _settingsData.update { it.copy(themeStyle = themeStyle) }
+        scope.launch { settingsRepository.updateTheme(themeStyle.ordinal) }
+    }
+
+    fun updateDynamicColor(dynamicColor: Boolean) {
+        _settingsData.update { it.copy(dynamicColor = dynamicColor) }
+        scope.launch { settingsRepository.updateDynamicColor(dynamicColor) }
+    }
+
+    fun updateShizukuThrottle(shizukuThrottle: Boolean) {
+        _settingsData.update { it.copy(shizukuThrottle = shizukuThrottle) }
+        scope.launch { settingsRepository.updateShizukuThrottle(shizukuThrottle) }
+    }
+
+    fun reset() {
+        scope.launch { settingsRepository.resetToDefaults() }
+    }
 
     companion object {
-        private const val SCAN_SPEED_DEFAULT = 5
         private const val GRAPH_Y_MULTIPLIER = -10
-        private const val GRAPH_Y_DEFAULT = 2
     }
 }
