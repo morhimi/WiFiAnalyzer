@@ -17,7 +17,9 @@
  */
 package com.vrem.wifianalyzer.wifi.shizuku
 
+import android.content.Context
 import android.content.pm.PackageManager
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -33,8 +35,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [android.os.Build.VERSION_CODES.BAKLAVA])
 class ShizukuRunnerTest {
     private var mockAvailable: Boolean = false
+    private var mockProvider: PrivilegeProvider = PrivilegeProvider.NONE
     private var mockPermission: Int = PackageManager.PERMISSION_DENIED
     private var requestedPermissionCode: Int? = null
+    private var reconnectedContext: Context? = null
+    private var mockFastResult: Boolean? = null
+    private var capturedFastArgs: Array<String>? = null
     private var capturedArgs: Array<String>? = null
     private var mockProcess: Process? = null
     private var mockProcessThrows: Boolean = false
@@ -43,8 +49,12 @@ class ShizukuRunnerTest {
     @Before
     fun setUp() {
         mockAvailable = false
+        mockProvider = PrivilegeProvider.NONE
         mockPermission = PackageManager.PERMISSION_DENIED
         requestedPermissionCode = null
+        reconnectedContext = null
+        mockFastResult = null
+        capturedFastArgs = null
         capturedArgs = null
         mockProcess = mock(Process::class.java)
         whenever(mockProcess!!.inputStream).thenReturn(java.io.ByteArrayInputStream(byteArrayOf()))
@@ -54,8 +64,14 @@ class ShizukuRunnerTest {
         fixture =
             DefaultShizukuRunner(
                 binderPinger = { mockAvailable },
+                providerReader = { mockProvider },
                 permissionChecker = { mockPermission },
                 permissionRequester = { code -> requestedPermissionCode = code },
+                reconnector = { context -> reconnectedContext = context },
+                fastExecutor = { args ->
+                    capturedFastArgs = args
+                    mockFastResult
+                },
                 processLauncher = { args ->
                     capturedArgs = args
                     if (mockProcessThrows) throw RuntimeException("Process failed")
@@ -76,6 +92,25 @@ class ShizukuRunnerTest {
         mockAvailable = true
 
         assertThat(fixture.isAvailable()).isTrue()
+    }
+
+    @Test
+    fun providerReturnsNoneWhenNotAvailable() {
+        mockAvailable = false
+        mockProvider = PrivilegeProvider.SHEVERY
+
+        assertThat(fixture.provider()).isEqualTo(PrivilegeProvider.NONE)
+    }
+
+    @Test
+    fun providerReturnsDetectedBackendWhenAvailable() {
+        mockAvailable = true
+        mockProvider = PrivilegeProvider.SHEVERY
+
+        assertThat(fixture.provider()).isEqualTo(PrivilegeProvider.SHEVERY)
+
+        mockProvider = PrivilegeProvider.SHIZUKU
+        assertThat(fixture.provider()).isEqualTo(PrivilegeProvider.SHIZUKU)
     }
 
     @Test
@@ -133,6 +168,15 @@ class ShizukuRunnerTest {
     }
 
     @Test
+    fun reconnectDelegatesToReconnector() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        fixture.reconnect(context)
+
+        assertThat(reconnectedContext).isSameAs(context)
+    }
+
+    @Test
     fun executeReturnsFalseWhenNoPermission() {
         mockAvailable = false
 
@@ -140,9 +184,31 @@ class ShizukuRunnerTest {
     }
 
     @Test
-    fun executeReturnsTrueWhenProcessExitsZero() {
+    fun executePrefersFastExecutorWhenAvailable() {
         mockAvailable = true
         mockPermission = PackageManager.PERMISSION_GRANTED
+        mockFastResult = true
+
+        assertThat(fixture.execute("settings put global test 0")).isTrue()
+        assertThat(capturedFastArgs).containsExactly("sh", "-c", "settings put global test 0")
+        assertThat(capturedArgs).isNull()
+    }
+
+    @Test
+    fun executeReturnsFalseWhenFastExecutorReturnsFalseWithoutFallback() {
+        mockAvailable = true
+        mockPermission = PackageManager.PERMISSION_GRANTED
+        mockFastResult = false
+
+        assertThat(fixture.execute("settings put global test 0")).isFalse()
+        assertThat(capturedArgs).isNull()
+    }
+
+    @Test
+    fun executeFallsBackToProcessLauncherWhenFastExecutorReturnsNull() {
+        mockAvailable = true
+        mockPermission = PackageManager.PERMISSION_GRANTED
+        mockFastResult = null
         whenever(mockProcess!!.waitFor(any(), any())).thenReturn(true)
         whenever(mockProcess!!.exitValue()).thenReturn(0)
 
@@ -191,18 +257,46 @@ class ShizukuRunnerTest {
 
     @Test
     fun defaultConstructorInitializesAndGracefullyHandlesUnavailable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         val runner = DefaultShizukuRunner()
         assertThat(runner.isAvailable()).isFalse()
+        assertThat(runner.provider()).isEqualTo(PrivilegeProvider.NONE)
         assertThat(runner.hasPermission()).isFalse()
         runner.requestPermission(123)
+        runner.reconnect(context)
         assertThat(runner.execute("settings put global test 0")).isFalse()
     }
 
     @Test
-    fun defaultDelegatesRunSafelyWhenShizukuNotRunning() {
+    fun defaultDelegatesRunSafelyWhenServiceNotRunning() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         assertThat(defaultBinderPinger()).isFalse()
+        assertThat(defaultProviderReader()).isEqualTo(PrivilegeProvider.NONE)
         assertThat(defaultPermissionChecker()).isEqualTo(PackageManager.PERMISSION_DENIED)
         defaultPermissionRequester(123)
+        defaultReconnector(context)
+        assertThat(defaultFastExecutor(arrayOf("cmd"))).isNull()
         assertThat(defaultProcessLauncher(arrayOf("cmd"))).isNull()
+    }
+
+    @Test
+    fun interfaceDefaultMethodsBehaveCorrectly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val minimalRunner =
+            object : ShizukuRunner {
+                override fun isAvailable(): Boolean = mockAvailable
+
+                override fun hasPermission(): Boolean = false
+
+                override fun requestPermission(requestCode: Int) {}
+
+                override fun execute(command: String): Boolean = false
+            }
+
+        mockAvailable = false
+        assertThat(minimalRunner.provider()).isEqualTo(PrivilegeProvider.NONE)
+        mockAvailable = true
+        assertThat(minimalRunner.provider()).isEqualTo(PrivilegeProvider.SHIZUKU)
+        minimalRunner.reconnect(context)
     }
 }

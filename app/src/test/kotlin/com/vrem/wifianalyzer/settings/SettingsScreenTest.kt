@@ -26,6 +26,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vrem.wifianalyzer.compose.WiFiAnalyzerTheme
+import com.vrem.wifianalyzer.wifi.shizuku.PrivilegeProvider
+import com.vrem.wifianalyzer.wifi.shizuku.ThrottleState
+import com.vrem.wifianalyzer.wifi.shizuku.ThrottleStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -141,4 +144,149 @@ class SettingsScreenTest {
 
             verify(settingsRepository).updateDynamicColor(false)
         }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysActiveSheveryState() {
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status =
+                        ThrottleStatus(
+                            state = ThrottleState.ACTIVE,
+                            provider = PrivilegeProvider.SHEVERY,
+                            systemThrottleEnabled = false,
+                            verified = true,
+                        ),
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Active via Shevery").assertExists()
+        composeTestRule.onNodeWithText("Verified: system scan throttling is disabled").assertExists()
+    }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysPermissionRequiredAndInvokesClick() {
+        var clicked = false
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status =
+                        ThrottleStatus(
+                            state = ThrottleState.PERMISSION_REQUIRED,
+                            provider = PrivilegeProvider.SHIZUKU,
+                        ),
+                    onClick = { clicked = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Permission required (Shizuku)").assertExists()
+        composeTestRule.onNodeWithText("Tap to grant permission").performClick()
+        assert(clicked)
+    }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysAlreadyDisabledState() {
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status =
+                        ThrottleStatus(
+                            state = ThrottleState.ALREADY_DISABLED,
+                            provider = PrivilegeProvider.SHEVERY,
+                            systemThrottleEnabled = false,
+                            verified = true,
+                        ),
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Granted via Shevery (Already off)").assertExists()
+        composeTestRule.onNodeWithText("System scan throttling is already disabled").assertExists()
+    }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysReadyState() {
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status =
+                        ThrottleStatus(
+                            state = ThrottleState.READY,
+                            provider = PrivilegeProvider.SHIZUKU,
+                            systemThrottleEnabled = true,
+                            verified = false,
+                        ),
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Permission granted via Shizuku").assertExists()
+        composeTestRule.onNodeWithText("Ready — enable the toggle above to lift throttling").assertExists()
+    }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysFailedStillEnabledAndErrorVariants() {
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status =
+                        ThrottleStatus(
+                            state = ThrottleState.FAILED,
+                            provider = PrivilegeProvider.NONE,
+                            systemThrottleEnabled = true,
+                            verified = false,
+                        ),
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Verification failed (Shizuku / Shevery)").assertExists()
+        composeTestRule
+            .onNodeWithText("Command ran, but system throttling is still enabled. Tap to retry.")
+            .assertExists()
+    }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysFailedCommandErrorVariant() {
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status =
+                        ThrottleStatus(
+                            state = ThrottleState.FAILED,
+                            provider = PrivilegeProvider.SHEVERY,
+                            systemThrottleEnabled = false,
+                            verified = false,
+                        ),
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Verification failed (Shevery)").assertExists()
+        composeTestRule.onNodeWithText("Failed to apply command. Tap to retry.").assertExists()
+    }
+
+    @Test
+    fun privilegeStatusIndicatorDisplaysUnavailableAndInvokesReconnectClick() {
+        var clicked = false
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                PrivilegeStatusIndicator(
+                    status = ThrottleStatus(state = ThrottleState.UNAVAILABLE),
+                    onClick = { clicked = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Service not running").assertExists()
+        composeTestRule.onNodeWithText("Start Shizuku or Shevery, then tap to recheck").performClick()
+        assert(clicked)
+    }
 }

@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
+import com.hamondev.shevery.api.SheveryPrivilege
 import com.vrem.wifianalyzer.compose.WiFiAnalyzerApp
 import com.vrem.wifianalyzer.compose.WiFiAnalyzerTheme
 import com.vrem.wifianalyzer.permission.PermissionRationaleDialog
@@ -47,7 +48,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -65,22 +65,25 @@ class MainActivity : ComponentActivity() {
     lateinit var wiFiThrottleManager: WiFiThrottleManager
 
     private val shizukuPermissionListener =
-        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == WiFiThrottleManager.SHIZUKU_REQUEST_CODE &&
-                grantResult == PackageManager.PERMISSION_GRANTED
-            ) {
-                lifecycleScope.launch(Dispatchers.IO) {
+        SheveryPrivilege.OnPermissionResultListener { requestCode, grantResult ->
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (requestCode == WiFiThrottleManager.SHIZUKU_REQUEST_CODE &&
+                    grantResult == PackageManager.PERMISSION_GRANTED
+                ) {
                     wiFiThrottleManager.onAppStart()
                     withContext(Dispatchers.Main) {
                         update()
                     }
+                } else {
+                    wiFiThrottleManager.refreshStatus()
                 }
             }
         }
 
     private val shizukuBinderReceivedListener =
-        Shizuku.OnBinderReceivedListener {
+        SheveryPrivilege.OnBinderReceivedListener {
             lifecycleScope.launch(Dispatchers.IO) {
+                wiFiThrottleManager.refreshStatus()
                 if (settings.shizukuThrottle()) {
                     wiFiThrottleManager.onAppStart()
                     withContext(Dispatchers.Main) {
@@ -91,7 +94,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private val shizukuBinderDeadListener =
-        Shizuku.OnBinderDeadListener {
+        SheveryPrivilege.OnBinderDeadListener {
             lifecycleScope.launch(Dispatchers.IO) {
                 wiFiThrottleManager.onAppStop()
             }
@@ -157,9 +160,10 @@ class MainActivity : ComponentActivity() {
         }
 
         runCatching {
-            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
-            Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
-            Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
+            SheveryPrivilege.addPermissionResultListener(shizukuPermissionListener)
+            SheveryPrivilege.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+            SheveryPrivilege.addBinderDeadListener(shizukuBinderDeadListener)
+            SheveryPrivilege.connectAsync(this)
         }
 
         lifecycleScope.launch {
@@ -222,9 +226,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching {
-            Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
-            Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener)
-            Shizuku.removeBinderDeadListener(shizukuBinderDeadListener)
+            SheveryPrivilege.removePermissionResultListener(shizukuPermissionListener)
+            SheveryPrivilege.removeBinderReceivedListener(shizukuBinderReceivedListener)
+            SheveryPrivilege.removeBinderDeadListener(shizukuBinderDeadListener)
         }
         lifecycleScope.launch(Dispatchers.IO) {
             wiFiThrottleManager.onAppExit()

@@ -48,8 +48,8 @@ dependencies {
     implementation(libs.vico.compose.m3)
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
+    implementation(libs.shevery.api)
+    implementation(libs.shevery.provider)
     // Hilt Dependencies
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -71,6 +71,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     // Unit Test Dependencies
     testImplementation(libs.test.androidx.ext.junit)
+    testImplementation(libs.test.archunit)
     testImplementation(libs.test.junit.toolbox)
     testImplementation(libs.test.junit)
     testImplementation(libs.test.assertj.core)
@@ -294,19 +295,19 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
             element = "BUNDLE"
             limit {
                 counter = "INSTRUCTION"
-                minimum = "0.95".toBigDecimal()
+                minimum = "0.96".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.90".toBigDecimal()
+                minimum = "0.91".toBigDecimal()
             }
             limit {
                 counter = "COMPLEXITY"
-                minimum = "0.90".toBigDecimal()
+                minimum = "0.91".toBigDecimal()
             }
             limit {
                 counter = "LINE"
-                minimum = "0.95".toBigDecimal()
+                minimum = "0.98".toBigDecimal()
             }
             limit {
                 counter = "METHOD"
@@ -314,7 +315,7 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
             }
             limit {
                 counter = "CLASS"
-                minimum = "0.98".toBigDecimal()
+                minimum = "0.99".toBigDecimal()
             }
         }
     }

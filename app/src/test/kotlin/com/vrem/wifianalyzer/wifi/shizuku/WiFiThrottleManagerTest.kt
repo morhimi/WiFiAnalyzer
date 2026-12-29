@@ -18,11 +18,11 @@
 package com.vrem.wifianalyzer.wifi.shizuku
 
 import android.content.ContentResolver
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vrem.wifianalyzer.settings.Settings
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +31,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 
@@ -40,13 +39,16 @@ import org.robolectric.annotation.Config
 class WiFiThrottleManagerTest {
     private val settings: Settings = mock()
     private val shizukuRunner: ShizukuRunner = mock()
+    private lateinit var context: Context
     private lateinit var contentResolver: ContentResolver
     private var mockSystemThrottleEnabled: Boolean = true
     private lateinit var fixture: WiFiThrottleManager
 
     @Before
     fun setUp() {
-        contentResolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+        context = ApplicationProvider.getApplicationContext()
+        contentResolver = context.contentResolver
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHIZUKU)
         fixture =
             WiFiThrottleManager(
                 settings = settings,
@@ -54,12 +56,6 @@ class WiFiThrottleManagerTest {
                 contentResolver = contentResolver,
                 systemThrottleReader = { mockSystemThrottleEnabled },
             )
-    }
-
-    @After
-    fun tearDown() {
-        verifyNoMoreInteractions(settings)
-        verifyNoMoreInteractions(shizukuRunner)
     }
 
     @Test
@@ -79,6 +75,14 @@ class WiFiThrottleManagerTest {
     }
 
     @Test
+    fun providerDelegatesToRunner() {
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHEVERY)
+
+        assertThat(fixture.provider()).isEqualTo(PrivilegeProvider.SHEVERY)
+        verify(shizukuRunner).provider()
+    }
+
+    @Test
     fun requestPermissionDelegatesToRunner() {
         fixture.requestPermission()
 
@@ -86,19 +90,42 @@ class WiFiThrottleManagerTest {
     }
 
     @Test
-    fun onAppStartWhenSettingDisabledDoesNothing() {
+    fun reconnectDelegatesAndRefreshesStatus() {
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHEVERY)
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
         whenever(settings.shizukuThrottle()).thenReturn(false)
+
+        fixture.reconnect(context)
+
+        verify(shizukuRunner).reconnect(context)
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.READY,
+                provider = PrivilegeProvider.SHEVERY,
+                systemThrottleEnabled = true,
+                verified = false,
+            ),
+        )
+    }
+
+    @Test
+    fun onAppStartWhenSettingDisabledSetsReadyStatusWhenGranted() {
+        whenever(settings.shizukuThrottle()).thenReturn(false)
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
 
         fixture.onAppStart()
 
         assertThat(fixture.wasThrottlingOriginallyEnabled).isNull()
         assertThat(fixture.throttledByApp).isFalse()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner, never()).isAvailable()
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.READY)
+        assertThat(fixture.status.value.verified).isFalse()
+        verify(shizukuRunner, never()).execute(any())
     }
 
     @Test
-    fun onAppStartWhenShizukuNotAvailableDoesNothing() {
+    fun onAppStartWhenServiceNotAvailableSetsUnavailableStatus() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(false)
 
@@ -106,48 +133,70 @@ class WiFiThrottleManagerTest {
 
         assertThat(fixture.wasThrottlingOriginallyEnabled).isNull()
         assertThat(fixture.throttledByApp).isFalse()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner, never()).hasPermission()
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.UNAVAILABLE,
+                provider = PrivilegeProvider.NONE,
+                systemThrottleEnabled = null,
+                verified = false,
+            ),
+        )
+        verify(shizukuRunner, never()).execute(any())
     }
 
     @Test
-    fun onAppStartWhenShizukuNoPermissionRequestsPermissionAndDoesNotExecuteCommand() {
+    fun onAppStartWhenNoPermissionRequestsPermissionAndSetsPermissionRequired() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHEVERY)
         whenever(shizukuRunner.hasPermission()).thenReturn(false)
 
         fixture.onAppStart()
 
         assertThat(fixture.wasThrottlingOriginallyEnabled).isNull()
         assertThat(fixture.throttledByApp).isFalse()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.PERMISSION_REQUIRED,
+                provider = PrivilegeProvider.SHEVERY,
+                systemThrottleEnabled = null,
+                verified = false,
+            ),
+        )
         verify(shizukuRunner).requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE)
         verify(shizukuRunner, never()).execute(any())
     }
 
     @Test
-    fun onAppStartWhenOriginallyEnabledDisablesThrottling() {
+    fun onAppStartWhenOriginallyEnabledAndVerifiedDisablingSetsActiveStatus() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHEVERY)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = false
+            true
+        }
         mockSystemThrottleEnabled = true
 
         fixture.onAppStart()
 
         assertThat(fixture.wasThrottlingOriginallyEnabled).isTrue()
         assertThat(fixture.throttledByApp).isTrue()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
+        assertThat(fixture.lastApplyFailed).isFalse()
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.ACTIVE,
+                provider = PrivilegeProvider.SHEVERY,
+                systemThrottleEnabled = false,
+                verified = true,
+            ),
+        )
         verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
     }
 
     @Test
-    fun onAppStartWhenAlreadyThrottledByAppDoesNothing() {
+    fun onAppStartWhenCommandReturnsTrueButSystemStillThrottledSetsFailedStatus() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
@@ -155,17 +204,39 @@ class WiFiThrottleManagerTest {
         mockSystemThrottleEnabled = true
 
         fixture.onAppStart()
-        fixture.onAppStart()
 
-        assertThat(fixture.throttledByApp).isTrue()
-        verify(settings, times(2)).shizukuThrottle()
-        verify(shizukuRunner, times(2)).isAvailable()
-        verify(shizukuRunner, times(2)).hasPermission()
-        verify(shizukuRunner, times(1)).execute(CMD_DISABLE_THROTTLE)
+        assertThat(fixture.throttledByApp).isFalse()
+        assertThat(fixture.lastApplyFailed).isTrue()
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.FAILED,
+                provider = PrivilegeProvider.SHIZUKU,
+                systemThrottleEnabled = true,
+                verified = false,
+            ),
+        )
     }
 
     @Test
-    fun onAppStartWhenOriginallyEnabledAndExecuteFailsDoesNotSetThrottledByApp() {
+    fun onAppStartWhenAlreadyThrottledByAppDoesNotReExecute() {
+        whenever(settings.shizukuThrottle()).thenReturn(true)
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = false
+            true
+        }
+        mockSystemThrottleEnabled = true
+
+        fixture.onAppStart()
+        fixture.onAppStart()
+
+        verify(shizukuRunner, times(1)).execute(CMD_DISABLE_THROTTLE)
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.ACTIVE)
+    }
+
+    @Test
+    fun onAppStartWhenExecuteFailsSetsFailedStatus() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
@@ -176,14 +247,12 @@ class WiFiThrottleManagerTest {
 
         assertThat(fixture.wasThrottlingOriginallyEnabled).isTrue()
         assertThat(fixture.throttledByApp).isFalse()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
-        verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
+        assertThat(fixture.lastApplyFailed).isTrue()
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.FAILED)
     }
 
     @Test
-    fun onAppStartWhenOriginallyDisabledInDevOptionsDoesNotTouchSetting() {
+    fun onAppStartWhenOriginallyDisabledSetsAlreadyDisabledStatus() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
@@ -193,9 +262,8 @@ class WiFiThrottleManagerTest {
 
         assertThat(fixture.wasThrottlingOriginallyEnabled).isFalse()
         assertThat(fixture.throttledByApp).isFalse()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.ALREADY_DISABLED)
+        assertThat(fixture.status.value.verified).isTrue()
         verify(shizukuRunner, never()).execute(any())
     }
 
@@ -204,27 +272,22 @@ class WiFiThrottleManagerTest {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = false
+            true
+        }
+        whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = true
+            true
+        }
         mockSystemThrottleEnabled = true
 
         fixture.onAppStart()
         fixture.onAppStop()
 
         assertThat(fixture.throttledByApp).isFalse()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
         verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
         verify(shizukuRunner).execute(CMD_ENABLE_THROTTLE)
-    }
-
-    @Test
-    fun onAppStopWhenNotThrottledByAppDoesNothing() {
-        fixture.onAppStop()
-
-        assertThat(fixture.throttledByApp).isFalse()
-        verify(shizukuRunner, never()).execute(any())
     }
 
     @Test
@@ -232,7 +295,10 @@ class WiFiThrottleManagerTest {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = false
+            true
+        }
         whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenReturn(false)
         mockSystemThrottleEnabled = true
 
@@ -240,20 +306,23 @@ class WiFiThrottleManagerTest {
         fixture.onAppStop()
 
         assertThat(fixture.throttledByApp).isTrue()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
         verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
         verify(shizukuRunner).execute(CMD_ENABLE_THROTTLE)
     }
 
     @Test
-    fun onAppExitWhenThrottledByAppRestoresThrottlingAndResetsOriginalState() {
+    fun onAppExitWhenThrottledByAppRestoresThrottlingAndResetsState() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = false
+            true
+        }
+        whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = true
+            true
+        }
         mockSystemThrottleEnabled = true
 
         fixture.onAppStart()
@@ -261,37 +330,24 @@ class WiFiThrottleManagerTest {
 
         assertThat(fixture.throttledByApp).isFalse()
         assertThat(fixture.wasThrottlingOriginallyEnabled).isNull()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
+        assertThat(fixture.lastApplyFailed).isFalse()
         verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
         verify(shizukuRunner).execute(CMD_ENABLE_THROTTLE)
     }
 
     @Test
-    fun onSettingChangedTrueAppliesThrottling() {
+    fun onSettingChangedFalseRestoresThrottlingAndResetsState() {
         whenever(settings.shizukuThrottle()).thenReturn(true)
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
-        mockSystemThrottleEnabled = true
-
-        fixture.onSettingChanged(true)
-
-        assertThat(fixture.throttledByApp).isTrue()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
-        verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
-    }
-
-    @Test
-    fun onSettingChangedFalseRestoresThrottlingAndResetsOriginalState() {
-        whenever(settings.shizukuThrottle()).thenReturn(true)
-        whenever(shizukuRunner.isAvailable()).thenReturn(true)
-        whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = false
+            true
+        }
+        whenever(shizukuRunner.execute(CMD_ENABLE_THROTTLE)).thenAnswer {
+            mockSystemThrottleEnabled = true
+            true
+        }
         mockSystemThrottleEnabled = true
 
         fixture.onAppStart()
@@ -299,9 +355,7 @@ class WiFiThrottleManagerTest {
 
         assertThat(fixture.throttledByApp).isFalse()
         assertThat(fixture.wasThrottlingOriginallyEnabled).isNull()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
+        assertThat(fixture.lastApplyFailed).isFalse()
         verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
         verify(shizukuRunner).execute(CMD_ENABLE_THROTTLE)
     }
@@ -320,10 +374,80 @@ class WiFiThrottleManagerTest {
         manager.onAppStart()
 
         assertThat(manager.wasThrottlingOriginallyEnabled).isTrue()
-        assertThat(manager.throttledByApp).isTrue()
-        verify(settings).shizukuThrottle()
-        verify(shizukuRunner).isAvailable()
-        verify(shizukuRunner).hasPermission()
-        verify(shizukuRunner).execute(CMD_DISABLE_THROTTLE)
+        assertThat(manager.lastApplyFailed).isTrue()
+        assertThat(manager.status.value.state).isEqualTo(ThrottleState.FAILED)
+    }
+
+    @Test
+    fun refreshStatusReportsReadyWhenSettingDisabledEvenIfSystemThrottleDisabled() {
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHEVERY)
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
+        whenever(settings.shizukuThrottle()).thenReturn(false)
+        mockSystemThrottleEnabled = false
+
+        fixture.refreshStatus()
+
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.READY,
+                provider = PrivilegeProvider.SHEVERY,
+                systemThrottleEnabled = false,
+                verified = false,
+            ),
+        )
+    }
+
+    @Test
+    fun refreshStatusReportsAlreadyDisabledWhenSettingEnabledAndSystemThrottleOff() {
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHIZUKU)
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
+        whenever(settings.shizukuThrottle()).thenReturn(true)
+        mockSystemThrottleEnabled = false
+
+        fixture.refreshStatus()
+
+        assertThat(fixture.status.value).isEqualTo(
+            ThrottleStatus(
+                state = ThrottleState.ALREADY_DISABLED,
+                provider = PrivilegeProvider.SHIZUKU,
+                systemThrottleEnabled = false,
+                verified = true,
+            ),
+        )
+    }
+
+    @Test
+    fun onSettingChangedTrueClearsLastFailureAndRetries() {
+        whenever(settings.shizukuThrottle()).thenReturn(true)
+        whenever(shizukuRunner.isAvailable()).thenReturn(true)
+        whenever(shizukuRunner.hasPermission()).thenReturn(true)
+        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE))
+            .thenReturn(false)
+            .thenAnswer {
+                mockSystemThrottleEnabled = false
+                true
+            }
+        mockSystemThrottleEnabled = true
+
+        fixture.onAppStart()
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.FAILED)
+
+        fixture.onSettingChanged(true)
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.ACTIVE)
+        assertThat(fixture.lastApplyFailed).isFalse()
+        assertThat(fixture.throttledByApp).isTrue()
+        verify(shizukuRunner, times(2)).execute(CMD_DISABLE_THROTTLE)
+    }
+
+    @Test
+    fun onAppStopWhenNotThrottledRefreshesStatusWithoutExecuting() {
+        whenever(shizukuRunner.isAvailable()).thenReturn(false)
+
+        fixture.onAppStop()
+
+        assertThat(fixture.status.value.state).isEqualTo(ThrottleState.UNAVAILABLE)
+        verify(shizukuRunner, never()).execute(any())
     }
 }

@@ -240,8 +240,24 @@
     <string name="ping_local_ip">"Local IP"</string>
     <string name="ping_link_speed">"Link Speed"</string>
     <string name="shizuku_throttle_key" translatable="false">"shizuku_throttle"</string>
-    <string name="shizuku_throttle_title">"Bypass Wi-Fi scan throttling (Shizuku)"</string>
-    <string name="shizuku_throttle_summary">"Temporarily lift system scan rate limits using Shizuku while in foreground"</string>
-    <string name="shizuku_not_running">"Shizuku service is not running. Please start Shizuku."</string>
-    <string name="shizuku_permission_denied">"Shizuku permission was not granted."</string>
+    <string name="shizuku_throttle_title">"Bypass Wi-Fi scan throttling (Shizuku / Shevery)"</string>
+    <string name="shizuku_throttle_summary">"Temporarily lift system scan rate limits using Shizuku or Shevery while in foreground"</string>
+    <string name="shizuku_not_running">"Shizuku / Shevery service is not running. Please start Shizuku or Shevery."</string>
+    <string name="shizuku_permission_denied">"Shizuku / Shevery permission was not granted."</string>
+    <string name="privilege_provider_shevery" translatable="false">"Shevery"</string>
+    <string name="privilege_provider_shizuku" translatable="false">"Shizuku"</string>
+    <string name="privilege_provider_generic">"Shizuku / Shevery"</string>
+    <string name="privilege_status_active_title">"Active via %1$s"</string>
+    <string name="privilege_status_active_summary">"Verified: system scan throttling is disabled"</string>
+    <string name="privilege_status_already_disabled_title">"Granted via %1$s (Already off)"</string>
+    <string name="privilege_status_already_disabled_summary">"System scan throttling is already disabled"</string>
+    <string name="privilege_status_ready_title">"Permission granted via %1$s"</string>
+    <string name="privilege_status_ready_summary">"Ready — enable the toggle above to lift throttling"</string>
+    <string name="privilege_status_permission_required_title">"Permission required (%1$s)"</string>
+    <string name="privilege_status_permission_required_summary">"Tap to grant permission"</string>
+    <string name="privilege_status_failed_title">"Verification failed (%1$s)"</string>
+    <string name="privilege_status_failed_summary_still_enabled">"Command ran, but system throttling is still enabled. Tap to retry."</string>
+    <string name="privilege_status_failed_summary_error">"Failed to apply command. Tap to retry."</string>
+    <string name="privilege_status_unavailable_title">"Service not running"</string>
+    <string name="privilege_status_unavailable_summary">"Start Shizuku or Shevery, then tap to recheck"</string>
 </resources>

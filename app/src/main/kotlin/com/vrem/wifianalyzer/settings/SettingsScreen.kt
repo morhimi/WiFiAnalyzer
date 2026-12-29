@@ -47,9 +47,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hamondev.shevery.api.SheveryPrivilege
 import com.vrem.util.applyLocale
 import com.vrem.util.buildMinVersionQ
 import com.vrem.util.buildMinVersionS
@@ -75,8 +78,13 @@ import com.vrem.wifianalyzer.wifi.accesspoint.ConnectionViewType
 import com.vrem.wifianalyzer.wifi.band.WiFiChannelCountry
 import com.vrem.wifianalyzer.wifi.model.GroupBy
 import com.vrem.wifianalyzer.wifi.model.SortBy
+import com.vrem.wifianalyzer.wifi.shizuku.PrivilegeProvider
+import com.vrem.wifianalyzer.wifi.shizuku.ThrottleState
+import com.vrem.wifianalyzer.wifi.shizuku.ThrottleStatus
 import com.vrem.wifianalyzer.wifi.shizuku.WiFiThrottleManager
-import rikka.shizuku.Shizuku
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -87,6 +95,19 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val settingsData by settings.settingsData.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    val throttleStatus by (
+        wiFiThrottleManager?.status?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(ThrottleStatus()) }
+    )
+
+    LaunchedEffect(wiFiThrottleManager) {
+        wiFiThrottleManager?.let { manager ->
+            withContext(Dispatchers.IO) {
+                manager.refreshStatus()
+            }
+        }
+    }
 
     var showScanSpeedDialog by remember { mutableStateOf(false) }
     var showSortByDialog by remember { mutableStateOf(false) }
@@ -125,28 +146,54 @@ fun SettingsScreen(
                 checked = settingsData.shizukuThrottle,
                 onCheckedChange = { enabled ->
                     if (enabled) {
-                        val isRunning =
-                            wiFiThrottleManager?.isAvailable()
-                                ?: runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-                        if (!isRunning) {
-                            Toast.makeText(context, R.string.shizuku_not_running, Toast.LENGTH_LONG).show()
-                        } else {
-                            val hasPerm =
-                                wiFiThrottleManager?.hasPermission()
-                                    ?: runCatching {
-                                        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-                                    }.getOrDefault(false)
-                            if (!hasPerm) {
-                                wiFiThrottleManager?.requestPermission()
-                                    ?: runCatching {
-                                        Shizuku.requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE)
-                                    }
+                        coroutineScope.launch(Dispatchers.IO) {
+                            val isRunning =
+                                wiFiThrottleManager?.isAvailable()
+                                    ?: runCatching { SheveryPrivilege.pingBinder() }.getOrDefault(false)
+                            if (!isRunning) {
+                                withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, R.string.shizuku_not_running, Toast.LENGTH_LONG).show()
+                                }
+                            } else {
+                                val hasPerm =
+                                    wiFiThrottleManager?.hasPermission()
+                                        ?: runCatching {
+                                            SheveryPrivilege.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+                                        }.getOrDefault(false)
+                                if (!hasPerm) {
+                                    wiFiThrottleManager?.requestPermission()
+                                        ?: runCatching {
+                                            SheveryPrivilege.requestPermission(WiFiThrottleManager.SHIZUKU_REQUEST_CODE)
+                                        }
+                                }
                             }
+                            wiFiThrottleManager?.refreshStatus()
                         }
                     }
                     settings.updateShizukuThrottle(enabled)
                 },
             )
+            if (wiFiThrottleManager != null) {
+                PrivilegeStatusIndicator(
+                    status = throttleStatus,
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            when (throttleStatus.state) {
+                                ThrottleState.UNAVAILABLE -> wiFiThrottleManager.reconnect(context)
+                                ThrottleState.PERMISSION_REQUIRED -> {
+                                    wiFiThrottleManager.requestPermission()
+                                    wiFiThrottleManager.refreshStatus()
+                                }
+                                ThrottleState.FAILED -> wiFiThrottleManager.onSettingChanged(true)
+                                ThrottleState.READY,
+                                ThrottleState.ALREADY_DISABLED,
+                                ThrottleState.ACTIVE,
+                                -> wiFiThrottleManager.refreshStatus()
+                            }
+                        }
+                    },
+                )
+            }
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
@@ -659,3 +706,119 @@ private fun SearchableListChoiceDialog(
         },
     )
 }
+
+@Composable
+internal fun PrivilegeStatusIndicator(
+    status: ThrottleStatus,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val providerName =
+        when (status.provider) {
+            PrivilegeProvider.SHEVERY -> stringResource(R.string.privilege_provider_shevery)
+            PrivilegeProvider.SHIZUKU -> stringResource(R.string.privilege_provider_shizuku)
+            PrivilegeProvider.NONE -> stringResource(R.string.privilege_provider_generic)
+        }
+
+    val (iconRes, containerColor, contentColor, title, summary) =
+        when (status.state) {
+            ThrottleState.ACTIVE ->
+                StatusVisuals(
+                    iconRes = R.drawable.ic_check,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    title = stringResource(R.string.privilege_status_active_title, providerName),
+                    summary = stringResource(R.string.privilege_status_active_summary),
+                )
+            ThrottleState.ALREADY_DISABLED ->
+                StatusVisuals(
+                    iconRes = R.drawable.ic_check,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    title = stringResource(R.string.privilege_status_already_disabled_title, providerName),
+                    summary = stringResource(R.string.privilege_status_already_disabled_summary),
+                )
+            ThrottleState.READY ->
+                StatusVisuals(
+                    iconRes = R.drawable.ic_check,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    title = stringResource(R.string.privilege_status_ready_title, providerName),
+                    summary = stringResource(R.string.privilege_status_ready_summary),
+                )
+            ThrottleState.PERMISSION_REQUIRED ->
+                StatusVisuals(
+                    iconRes = R.drawable.ic_lock_outline,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    title = stringResource(R.string.privilege_status_permission_required_title, providerName),
+                    summary = stringResource(R.string.privilege_status_permission_required_summary),
+                )
+            ThrottleState.FAILED ->
+                StatusVisuals(
+                    iconRes = R.drawable.ic_close,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    title = stringResource(R.string.privilege_status_failed_title, providerName),
+                    summary =
+                        if (status.systemThrottleEnabled == true) {
+                            stringResource(R.string.privilege_status_failed_summary_still_enabled)
+                        } else {
+                            stringResource(R.string.privilege_status_failed_summary_error)
+                        },
+                )
+            ThrottleState.UNAVAILABLE ->
+                StatusVisuals(
+                    iconRes = R.drawable.ic_info_outline,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title = stringResource(R.string.privilege_status_unavailable_title),
+                    summary = stringResource(R.string.privilege_status_unavailable_summary),
+                )
+        }
+
+    Surface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = contentColor,
+                )
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}
+
+private data class StatusVisuals(
+    val iconRes: Int,
+    val containerColor: androidx.compose.ui.graphics.Color,
+    val contentColor: androidx.compose.ui.graphics.Color,
+    val title: String,
+    val summary: String,
+)
