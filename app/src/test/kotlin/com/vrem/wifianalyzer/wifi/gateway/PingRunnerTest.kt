@@ -153,4 +153,50 @@ class PingRunnerTest {
         verify(mockProcess).destroyForcibly()
         verify(mockProcess).destroy()
     }
+
+    @Test
+    fun parseIcmpOutputParsesSubMillisecondFormat() {
+        val output = "64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time<0.5ms"
+        assertThat(fixture.parseIcmpOutput(output)).isEqualTo(0.5)
+    }
+
+    @Test
+    fun parseIcmpOutputReturnsNullForNonNumericMatch() {
+        val output = "64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time=.. ms"
+        assertThat(fixture.parseIcmpOutput(output)).isNull()
+    }
+
+    @Test
+    fun pingIcmpReturnsNullWhenStartProcessThrows() {
+        val runner =
+            object : PingRunner() {
+                override fun startProcess(
+                    host: String,
+                    timeoutSec: Int,
+                ): Process = throw java.io.IOException("ping missing")
+            }
+
+        assertThat(runner.pingIcmp("192.168.1.1", 500)).isNull()
+    }
+
+    @Test
+    fun pingSocketPortMeasuresRoundTripAgainstOpenLocalSocket() {
+        java.net.ServerSocket(0).use { serverSocket ->
+            val actual = fixture.pingSocketPort("127.0.0.1", serverSocket.localPort, 1000)
+            assertThat(actual).isNotNull()
+            assertThat(actual).isGreaterThanOrEqualTo(0.0)
+        }
+    }
+
+    @Test
+    fun pingSocketReturnsNullWhenHostCannotBeResolved() {
+        assertThat(fixture.pingSocket("nonexistent.invalid.localdomain", 100)).isNull()
+    }
+
+    @Test
+    fun pingSocketSucceedsOnLoopback() {
+        val actual = fixture.pingSocket("127.0.0.1", 1000)
+        assertThat(actual).isNotNull()
+        assertThat(actual).isGreaterThanOrEqualTo(0.0)
+    }
 }

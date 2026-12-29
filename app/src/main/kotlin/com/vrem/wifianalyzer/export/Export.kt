@@ -129,8 +129,9 @@ class Export
             if (wiFiDetails.isEmpty()) return false
             return runCatching {
                 val data = data(context, wiFiDetails, format)
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(data.toByteArray(Charsets.UTF_8))
+                val outputStream = context.contentResolver.openOutputStream(uri) ?: return false
+                outputStream.use { stream ->
+                    stream.write(data.toByteArray(Charsets.UTF_8))
                 }
                 true
             }.getOrDefault(false)

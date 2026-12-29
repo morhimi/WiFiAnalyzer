@@ -299,6 +299,74 @@ class ExportTest {
         verify(context).getString(R.string.action_access_points)
     }
 
+    @Test
+    fun saveToUriReturnsFalseWhenWiFiDetailsEmpty() {
+        val uri: android.net.Uri = mock()
+        assertThat(fixture.saveToUri(context, uri, emptyList(), ExportFormat.CSV)).isFalse()
+    }
+
+    @Test
+    fun saveToUriReturnsFalseWhenOutputStreamIsNull() {
+        val uri: android.net.Uri = mock()
+        val contentResolver: android.content.ContentResolver = mock()
+        val wiFiDetails = withWiFiDetails()
+        val count = wiFiDetails.size
+        doReturn(contentResolver).whenever(context).contentResolver
+        doReturn(null).whenever(contentResolver).openOutputStream(uri)
+        doReturn("802.11AC").whenever(context).getString(WiFiStandard.AC.fullResource)
+        doReturn("802.11R").whenever(context).getString(FastRoaming.FR_802_11R.textResource)
+
+        val actual = fixture.saveToUri(context, uri, wiFiDetails, ExportFormat.CSV)
+
+        assertThat(actual).isFalse()
+        verify(context, times(count)).getString(WiFiStandard.AC.fullResource)
+        verify(context, times(count)).getString(FastRoaming.FR_802_11R.textResource)
+        verify(context).contentResolver
+        verify(contentResolver).openOutputStream(uri)
+    }
+
+    @Test
+    fun saveToUriWritesContentAndReturnsTrue() {
+        val uri: android.net.Uri = mock()
+        val contentResolver: android.content.ContentResolver = mock()
+        val outputStream = java.io.ByteArrayOutputStream()
+        val wiFiDetails = withWiFiDetails()
+        val count = wiFiDetails.size
+        doReturn(contentResolver).whenever(context).contentResolver
+        doReturn(outputStream).whenever(contentResolver).openOutputStream(uri)
+        doReturn("802.11AC").whenever(context).getString(WiFiStandard.AC.fullResource)
+        doReturn("802.11R").whenever(context).getString(FastRoaming.FR_802_11R.textResource)
+
+        val actual = fixture.saveToUri(context, uri, wiFiDetails, ExportFormat.TEXT)
+
+        assertThat(actual).isTrue()
+        assertThat(outputStream.toString(Charsets.UTF_8.name())).contains("Time Stamp|SSID|BSSID|Alias")
+        verify(context, times(count)).getString(WiFiStandard.AC.fullResource)
+        verify(context, times(count)).getString(FastRoaming.FR_802_11R.textResource)
+        verify(context).contentResolver
+        verify(contentResolver).openOutputStream(uri)
+    }
+
+    @Test
+    fun saveToUriReturnsFalseWhenOpenOutputStreamThrows() {
+        val uri: android.net.Uri = mock()
+        val contentResolver: android.content.ContentResolver = mock()
+        val wiFiDetails = withWiFiDetails()
+        val count = wiFiDetails.size
+        doReturn(contentResolver).whenever(context).contentResolver
+        whenever(contentResolver.openOutputStream(uri)).thenThrow(java.io.FileNotFoundException("missing"))
+        doReturn("802.11AC").whenever(context).getString(WiFiStandard.AC.fullResource)
+        doReturn("802.11R").whenever(context).getString(FastRoaming.FR_802_11R.textResource)
+
+        val actual = fixture.saveToUri(context, uri, wiFiDetails, ExportFormat.JSON)
+
+        assertThat(actual).isFalse()
+        verify(context, times(count)).getString(WiFiStandard.AC.fullResource)
+        verify(context, times(count)).getString(FastRoaming.FR_802_11R.textResource)
+        verify(context).contentResolver
+        verify(contentResolver).openOutputStream(uri)
+    }
+
     private fun title(timestamp: String): String = "$name-$timestamp"
 
     private fun textData(timestamp: String): String =

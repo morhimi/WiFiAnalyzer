@@ -243,6 +243,134 @@ class SeriesLabelTest {
         assertThat(actual).isEmpty()
     }
 
+    @Test
+    fun findDetailsAtIgnoresPlaceholderAndEmptyDataPoints() {
+        // Arrange
+        fixture.seriesSnapshot =
+            listOf(
+                SeriesData(wiFiDetail = PLACEHOLDER_DETAIL, dataPoints = listOf(DataPoint(2412, -50))),
+                SeriesData(
+                    wiFiDetail =
+                        com.vrem.wifianalyzer.wifi.model.WiFiDetail(
+                            wiFiIdentifier =
+                                com.vrem.wifianalyzer.wifi.model
+                                    .WiFiIdentifier("Empty", "00:11:22:33:44:66"),
+                        ),
+                    dataPoints = emptyList(),
+                ),
+            )
+        // Act
+        val actual = fixture.findDetailsAt(120f, 400f, chartWidth = 1000f, chartHeight = 800f)
+        // Assert
+        assertThat(actual).isEmpty()
+    }
+
+    @Test
+    fun findDetailsAtChannelGraphExcludesTapAboveSignalLevelTolerance() {
+        // Arrange
+        val wiFiDetail =
+            com.vrem.wifianalyzer.wifi.model.WiFiDetail(
+                wiFiIdentifier =
+                    com.vrem.wifianalyzer.wifi.model
+                        .WiFiIdentifier("WeakAP", "00:11:22:33:44:55"),
+                wiFiSignal =
+                    com.vrem.wifianalyzer.wifi.model.WiFiSignal(
+                        2412,
+                        2412,
+                        com.vrem.wifianalyzer.wifi.model.WiFiWidth.MHZ_20,
+                        -80,
+                    ),
+            )
+        fixture.seriesSnapshot = listOf(SeriesData(wiFiDetail = wiFiDetail, dataPoints = listOf(DataPoint(2412, -80))))
+        // Act - y=100px out of 800px maps to -30 dBm (above -80 + 15 = -65 dBm)
+        val actual = fixture.findDetailsAt(120f, 100f)
+        // Assert
+        assertThat(actual).isEmpty()
+    }
+
+    @Test
+    fun findDetailsAtChannelGraphSortsMultipleMatchesByDistance() {
+        // Arrange
+        val farther =
+            com.vrem.wifianalyzer.wifi.model.WiFiDetail(
+                wiFiIdentifier =
+                    com.vrem.wifianalyzer.wifi.model
+                        .WiFiIdentifier("Farther", "00:11:22:33:44:01"),
+                wiFiSignal =
+                    com.vrem.wifianalyzer.wifi.model.WiFiSignal(
+                        2422,
+                        2422,
+                        com.vrem.wifianalyzer.wifi.model.WiFiWidth.MHZ_20,
+                        -50,
+                    ),
+            )
+        val closer =
+            com.vrem.wifianalyzer.wifi.model.WiFiDetail(
+                wiFiIdentifier =
+                    com.vrem.wifianalyzer.wifi.model
+                        .WiFiIdentifier("Closer", "00:11:22:33:44:02"),
+                wiFiSignal =
+                    com.vrem.wifianalyzer.wifi.model.WiFiSignal(
+                        2412,
+                        2412,
+                        com.vrem.wifianalyzer.wifi.model.WiFiWidth.MHZ_20,
+                        -50,
+                    ),
+            )
+        fixture.seriesSnapshot =
+            listOf(
+                SeriesData(wiFiDetail = farther, dataPoints = listOf(DataPoint(2422, -50))),
+                SeriesData(wiFiDetail = closer, dataPoints = listOf(DataPoint(2412, -50))),
+            )
+        // Act - tap near 2412 MHz / -50 dBm
+        val actual = fixture.findDetailsAt(120f, 300f, chartWidth = 1000f, chartHeight = 800f)
+        // Assert
+        assertThat(actual).containsExactly(closer, farther)
+    }
+
+    @Test
+    fun findDetailsAtTimeGraphExcludesPointsBeyondThreshold() {
+        // Arrange
+        val wiFiDetail =
+            com.vrem.wifianalyzer.wifi.model.WiFiDetail(
+                wiFiIdentifier =
+                    com.vrem.wifianalyzer.wifi.model
+                        .WiFiIdentifier("SSID1", "00:11:22:33:44:55"),
+            )
+        fixture.seriesSnapshot = listOf(SeriesData(wiFiDetail = wiFiDetail, dataPoints = listOf(DataPoint(2450, -60))))
+        // Act - tap far away at x=900px, y=100px
+        val actual = fixture.findDetailsAt(900f, 100f, chartWidth = 1000f, chartHeight = 800f)
+        // Assert
+        assertThat(actual).isEmpty()
+    }
+
+    @Test
+    fun findDetailsAtWhenDrawingContextHasInvalidBoundsReturnsEmptyList() {
+        // Arrange
+        val ranges =
+            com.patrykandpatrick.vico.compose.cartesian.data
+                .MutableCartesianChartRanges()
+                .apply {
+                    tryUpdate(2400.0, 2400.0, -100.0, -20.0, null)
+                }
+        doReturn(ranges).whenever(context).ranges
+        doReturn(Rect(0f, 0f, 0f, 200f)).whenever(context).layerBounds
+        fixture.lastDrawingContext = context
+        val wiFiDetail =
+            com.vrem.wifianalyzer.wifi.model.WiFiDetail(
+                wiFiIdentifier =
+                    com.vrem.wifianalyzer.wifi.model
+                        .WiFiIdentifier("SSID1", "00:11:22:33:44:55"),
+            )
+        fixture.seriesSnapshot = listOf(SeriesData(wiFiDetail = wiFiDetail, dataPoints = listOf(DataPoint(2400, -50))))
+        // Act
+        val actual = fixture.findDetailsAt(10f, 10f)
+        // Assert
+        assertThat(actual).isEmpty()
+        verify(context, org.mockito.Mockito.atLeastOnce()).ranges
+        verify(context).layerBounds
+    }
+
     private fun withSeries(): List<SeriesData> =
         listOf(
             SeriesData(dataPoints = listOf(DataPoint(1, -50)), title = "SSID1"),

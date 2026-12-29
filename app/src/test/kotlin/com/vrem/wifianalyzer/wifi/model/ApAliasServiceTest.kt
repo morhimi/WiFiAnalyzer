@@ -17,7 +17,11 @@
  */
 package com.vrem.wifianalyzer.wifi.model
 
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vrem.util.EMPTY
 import com.vrem.wifianalyzer.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +52,7 @@ class ApAliasServiceTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val testScope = TestScope(testDispatcher)
+    private val preferencesFlow = MutableStateFlow<Preferences>(emptyPreferences())
     private lateinit var fixture: ApAliasService
 
     private val bssid = "00:11:22:33:44:55"
@@ -57,7 +62,7 @@ class ApAliasServiceTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        whenever(settingsRepository.preferencesFlow).thenReturn(MutableStateFlow(emptyPreferences()))
+        whenever(settingsRepository.preferencesFlow).thenReturn(preferencesFlow)
         fixture = ApAliasService(settingsRepository, testScope)
         testScope.advanceUntilIdle()
     }
@@ -75,6 +80,56 @@ class ApAliasServiceTest {
 
         assertThat(result).isEqualTo(String.EMPTY)
     }
+
+    @Test
+    fun getAliasIsCaseInsensitive() =
+        runTest(testDispatcher) {
+            fixture.saveAlias("aa:bb:cc:dd:ee:ff", alias)
+            testScheduler.advanceUntilIdle()
+
+            assertThat(fixture.getAlias("AA:BB:CC:DD:EE:FF")).isEqualTo(alias)
+            verify(settingsRepository).saveAlias("AA:BB:CC:DD:EE:FF", alias)
+        }
+
+    @Test
+    fun loadsAliasesFromPreferencesFlowAndIgnoresOtherKeysAndNonStrings() {
+        preferencesFlow.value =
+            mutablePreferencesOf(
+                stringPreferencesKey("ap_alias_AA:BB:CC:DD:EE:01") to "Office",
+                booleanPreferencesKey("ap_alias_AA:BB:CC:DD:EE:02") to true,
+                stringPreferencesKey("other_key") to "Ignored",
+            )
+        testScope.advanceUntilIdle()
+
+        assertThat(fixture.getAlias("aa:bb:cc:dd:ee:01")).isEqualTo("Office")
+        assertThat(fixture.getAlias("aa:bb:cc:dd:ee:02")).isEmpty()
+    }
+
+    @Test
+    fun preferencesFlowUpdateReplacesStaleAliases() {
+        preferencesFlow.value =
+            mutablePreferencesOf(
+                stringPreferencesKey("ap_alias_AA:BB:CC:DD:EE:01") to "Old",
+            )
+        testScope.advanceUntilIdle()
+        assertThat(fixture.getAlias("AA:BB:CC:DD:EE:01")).isEqualTo("Old")
+
+        preferencesFlow.value =
+            mutablePreferencesOf(
+                stringPreferencesKey("ap_alias_AA:BB:CC:DD:EE:02") to "New",
+            )
+        testScope.advanceUntilIdle()
+
+        assertThat(fixture.getAlias("AA:BB:CC:DD:EE:01")).isEmpty()
+        assertThat(fixture.getAlias("AA:BB:CC:DD:EE:02")).isEqualTo("New")
+    }
+
+    @Test
+    fun saveAliasWithBlankBssidDoesNothing() =
+        runTest(testDispatcher) {
+            fixture.saveAlias("   ", alias)
+            testScheduler.advanceUntilIdle()
+        }
 
     @Test
     fun saveAliasAndGetAlias() =
@@ -98,11 +153,22 @@ class ApAliasServiceTest {
         }
 
     @Test
+    fun removeAliasWithBlankBssidDoesNothing() =
+        runTest(testDispatcher) {
+            fixture.removeAlias("")
+            testScheduler.advanceUntilIdle()
+        }
+
+    @Test
     fun removeAliasRemovesFromRepository() =
         runTest(testDispatcher) {
+            fixture.saveAlias(bssid, alias)
+            testScheduler.advanceUntilIdle()
             fixture.removeAlias(bssid)
             testScheduler.advanceUntilIdle()
 
+            assertThat(fixture.getAlias(bssid)).isEmpty()
+            verify(settingsRepository).saveAlias(key, alias)
             verify(settingsRepository).saveAlias(key, "")
         }
 }
