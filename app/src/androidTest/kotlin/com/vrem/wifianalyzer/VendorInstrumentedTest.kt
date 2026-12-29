@@ -19,8 +19,10 @@ package com.vrem.wifianalyzer
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 
 class VendorInstrumentedTest(
     private val composeTestRule: ComposeContentTestRule,
@@ -28,7 +30,13 @@ class VendorInstrumentedTest(
     override fun run() {
         composeTestRule.selectDrawerItem("Vendors")
         composeTestRule.onNodeWithText("00:0C:41 CISCO").assertIsDisplayed().performTextInput("CISCO")
-        composeTestRule.waitForIdle()
+        closeSoftKeyboard()
+        composeTestRule.waitUntil(WAIT_TIMEOUT_MS) {
+            composeTestRule
+                .onAllNodesWithText("CISCO LINKSYS LLC", substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         composeTestRule.onNodeWithText("CISCO LINKSYS LLC", substring = true).assertIsDisplayed()
         composeTestRule.returnToHome()
     }
