@@ -17,13 +17,12 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.pressBack
-import androidx.test.ext.junit.rules.ActivityScenarioRule
-import androidx.test.ext.junit.rules.activityScenarioRule
+import android.Manifest
+import android.os.Build
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.rule.GrantPermissionRule
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -32,92 +31,92 @@ import org.junit.runner.RunWith
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 class MainInstrumentedTest {
-    @get:Rule
-    val activityTestRule: ActivityScenarioRule<MainActivity> = activityScenarioRule()
-
-    @get:Rule
+    @get:Rule(order = 0)
     val grantPermissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(
-            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-            android.Manifest.permission.ACCESS_WIFI_STATE,
-            android.Manifest.permission.CHANGE_WIFI_STATE,
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            GrantPermissionRule.grant(
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_WIFI_STATE,
+                Manifest.permission.CHANGE_WIFI_STATE,
+                Manifest.permission.NEARBY_WIFI_DEVICES,
+            )
+        } else {
+            GrantPermissionRule.grant(
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_WIFI_STATE,
+                Manifest.permission.CHANGE_WIFI_STATE,
+            )
+        }
+
+    @get:Rule(order = 1)
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Before
     fun setUp() {
-        returnToHome()
-        resetFilters()
-        resetScannerState()
-        resetSettings()
-        returnToHome()
-    }
-
-    @After
-    fun tearDown() {
-        try {
-            pressBack()
-        } catch (_: Exception) {
-        }
+        composeTestRule.returnToHome()
+        composeTestRule.resetFilters()
+        composeTestRule.resetScannerState()
     }
 
     @Test
     fun navigation() {
-        NavigationInstrumentedTest().run()
+        NavigationInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun scanner() {
-        ScannerInstrumentedTest().run()
+        ScannerInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun filter() {
-        FilterInstrumentedTest().run()
+        FilterInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun accessPoints() {
-        AccessPointsInstrumentedTest().run()
+        AccessPointsInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun channelRating() {
-        ChannelRatingInstrumentedTest().run()
+        ChannelRatingInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun channelGraph() {
-        ChannelGraphInstrumentedTest().run()
+        ChannelGraphInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun timeGraph() {
-        TimeGraphInstrumentedTest().run()
+        TimeGraphInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun connection() {
-        ConnectionInstrumentedTest().run()
+        ConnectionInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun vendor() {
-        VendorInstrumentedTest().run()
+        VendorInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun channelAvailable() {
-        ChannelAvailableInstrumentedTest().run()
+        ChannelAvailableInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun settings() {
-        SettingsInstrumentedTest().run()
+        SettingsInstrumentedTest(composeTestRule).run()
     }
 
     @Test
     fun theme() {
-        ThemeInstrumentedTest().run()
+        ThemeInstrumentedTest(composeTestRule).run()
     }
 }

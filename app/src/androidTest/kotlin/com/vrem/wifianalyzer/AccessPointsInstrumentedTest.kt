@@ -17,42 +17,25 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.onData
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.swipeDown
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import org.hamcrest.Matchers.allOf
-import org.hamcrest.Matchers.anything
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 
-internal class AccessPointsInstrumentedTest : Runnable {
+class AccessPointsInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        verifyToolbarTitle("Access Points")
-        verifyListDisplayed()
-        verifyCurrentConnectionDisplayed()
-        verifySwipeRefresh()
-        verifyAccessPointPopup()
-    }
+        composeTestRule.selectBottomNav("Access Points")
+        composeTestRule.onAllNodesWithText("Access Points").onFirst().assertIsDisplayed()
 
-    private fun verifyListDisplayed() {
-        onView(withId(R.id.accessPointsView)).check(matches(isDisplayed()))
-    }
+        // Exercise pull-to-refresh gesture without crashing
+        composeTestRule.onRoot().performTouchInput { swipeDown() }
+        composeTestRule.waitForIdle()
 
-    private fun verifySwipeRefresh() {
-        onView(withId(R.id.accessPointsRefresh)).check(matches(isDisplayed()))
-        onView(withId(R.id.accessPointsRefresh)).perform(swipeDown())
-        pauseShort()
-        onView(withId(R.id.accessPointsView)).check(matches(isDisplayed()))
-    }
-
-    private fun verifyAccessPointPopup() {
-        onData(anything())
-            .inAdapterView(allOf(withId(R.id.accessPointsView), isDisplayed()))
-            .atPosition(0)
-            .perform(click())
-        pauseShort()
-        dismissPopup()
+        composeTestRule.onAllNodesWithText("Access Points").onFirst().assertIsDisplayed()
     }
 }

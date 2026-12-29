@@ -17,16 +17,18 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.pressBack
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.performScrollTo
 
-internal class SettingsInstrumentedTest : Runnable {
+class SettingsInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        selectMenuItem(R.id.nav_drawer_settings, "Settings")
-        verifySettings()
-        pressBack()
-    }
+        composeTestRule.selectDrawerItem("Settings")
 
-    private fun verifySettings() {
         listOf(
             "Scan Interval",
             "Sort Access Points By",
@@ -35,10 +37,18 @@ internal class SettingsInstrumentedTest : Runnable {
             "Access Point Display",
             "Graph Maximum Signal Strength",
             "Theme",
+            "Dynamic color",
             "Keep screen on",
             "Country",
             "Language",
             "Reset",
-        ).forEach { scrollToAndVerify(it) }
+        ).forEach { setting ->
+            composeTestRule
+                .onNode(hasText(setting) and hasClickAction())
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+
+        composeTestRule.returnToHome()
     }
 }

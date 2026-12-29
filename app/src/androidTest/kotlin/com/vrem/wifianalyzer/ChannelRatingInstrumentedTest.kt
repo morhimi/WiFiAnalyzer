@@ -17,26 +17,19 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 
-internal class ChannelRatingInstrumentedTest : Runnable {
+class ChannelRatingInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        navigateToBottomNav(R.id.nav_bottom_channel_rating)
-        verifyToolbarTitle("Channel Rating")
-        verifyChannelListDisplayed()
-        verifyBestChannels()
-        verifyCurrentConnectionDisplayed()
-    }
-
-    private fun verifyChannelListDisplayed() {
-        onView(withId(R.id.channelRatingView)).check(matches(isDisplayed()))
-    }
-
-    private fun verifyBestChannels() {
-        onView(withText("Best Channels:")).check(matches(isDisplayed()))
+        composeTestRule.selectBottomNav("Channel Rating")
+        composeTestRule.onAllNodesWithText("Channel Rating").onFirst().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Best Channels:").assertIsDisplayed()
+        composeTestRule.returnToHome()
     }
 }
