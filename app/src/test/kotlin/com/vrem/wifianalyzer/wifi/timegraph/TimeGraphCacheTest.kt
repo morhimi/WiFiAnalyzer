@@ -98,6 +98,24 @@ class TimeGraphCacheTest {
         assertThat(actual).doesNotContain(newWiFiDetail)
     }
 
+    @Test
+    fun resetMatchesByIdentifierWhenSignalLevelChanges() {
+        // Arrange
+        val original = withWiFiDetail("SSID0")
+        repeat(MAX_NOT_SEEN_COUNT + 1) {
+            fixture.add(original)
+        }
+        assertThat(fixture.active()).isEmpty()
+        val updatedSignal =
+            original.copy(
+                wiFiSignal = WiFiSignal(100, 100, WiFiWidth.MHZ_20, -80),
+            )
+        // Act
+        fixture.reset(updatedSignal)
+        // Assert
+        assertThat(fixture.active()).containsExactly(updatedSignal)
+    }
+
     private fun withWiFiDetail(ssid: String): WiFiDetail =
         WiFiDetail(
             WiFiIdentifier(ssid, "BSSID"),

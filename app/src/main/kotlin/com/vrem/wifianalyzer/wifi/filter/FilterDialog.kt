@@ -68,7 +68,8 @@ fun FilterDialog(
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var ssidText by remember {
+    var ssidText by remember(filtersAdapter) {
+        filtersAdapter.reload()
         mutableStateOf(
             filtersAdapter
                 .ssidAdapter()
@@ -76,9 +77,9 @@ fun FilterDialog(
                 .joinToString(" "),
         )
     }
-    var selectedBands by remember { mutableStateOf(filtersAdapter.wiFiBandAdapter().selections) }
-    var selectedStrengths by remember { mutableStateOf(filtersAdapter.strengthAdapter().selections) }
-    var selectedSecurities by remember { mutableStateOf(filtersAdapter.securityAdapter().selections) }
+    var selectedBands by remember(filtersAdapter) { mutableStateOf(filtersAdapter.wiFiBandAdapter().selections) }
+    var selectedStrengths by remember(filtersAdapter) { mutableStateOf(filtersAdapter.strengthAdapter().selections) }
+    var selectedSecurities by remember(filtersAdapter) { mutableStateOf(filtersAdapter.securityAdapter().selections) }
 
     fun <T> toggleSelection(
         current: Set<T>,

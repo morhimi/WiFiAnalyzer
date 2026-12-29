@@ -23,8 +23,11 @@ import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vrem.wifianalyzer.export.Export
+import com.vrem.wifianalyzer.export.ExportFormat
+import com.vrem.wifianalyzer.navigation.NavigationMenu
 import com.vrem.wifianalyzer.settings.Settings
 import com.vrem.wifianalyzer.settings.SettingsData
+import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import com.vrem.wifianalyzer.wifi.filter.adapter.FiltersAdapter
 import com.vrem.wifianalyzer.wifi.model.ApAliasService
 import com.vrem.wifianalyzer.wifi.model.WiFiData
@@ -33,7 +36,9 @@ import com.vrem.wifianalyzer.wifi.model.WiFiIdentifier
 import com.vrem.wifianalyzer.wifi.model.WiFiSignal
 import com.vrem.wifianalyzer.wifi.model.WiFiWidth
 import com.vrem.wifianalyzer.wifi.scanner.ScannerService
+import com.vrem.wifianalyzer.wifi.shizuku.WiFiThrottleManager
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -41,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -56,6 +62,7 @@ class MainViewModelTest {
     private val apAliasService: ApAliasService = mock()
     private val filtersAdapter: FiltersAdapter = mock()
     private val export: Export = mock()
+    private val wiFiThrottleManager: WiFiThrottleManager = mock()
     private val settingsDataFlow = MutableStateFlow(SettingsData())
     private val runningFlow = MutableStateFlow(false)
     private lateinit var fixture: MainViewModel
@@ -71,6 +78,7 @@ class MainViewModelTest {
                 apAliasService = apAliasService,
                 filtersAdapter = filtersAdapter,
                 export = export,
+                wiFiThrottleManager = wiFiThrottleManager,
             )
     }
 
@@ -83,6 +91,7 @@ class MainViewModelTest {
         verifyNoMoreInteractions(apAliasService)
         verifyNoMoreInteractions(filtersAdapter)
         verifyNoMoreInteractions(export)
+        verifyNoMoreInteractions(wiFiThrottleManager)
     }
 
     @Test
@@ -117,6 +126,47 @@ class MainViewModelTest {
 
         // verify
         verify(scannerService).update()
+    }
+
+    @Test
+    fun shouldSelectWiFiBand() {
+        // execute
+        fixture.selectWiFiBand(WiFiBand.GHZ5)
+
+        // verify
+        verify(settings).wiFiBand(WiFiBand.GHZ5)
+    }
+
+    @Test
+    fun shouldSaveSelectedMenuWhenMainNavigation() {
+        // execute
+        fixture.saveSelectedMenu(NavigationMenu.CHANNEL_GRAPH)
+
+        // verify
+        verify(settings).saveSelectedMenu(NavigationMenu.CHANNEL_GRAPH)
+    }
+
+    @Test
+    fun shouldNotSaveSelectedMenuWhenNotMainNavigation() {
+        // execute
+        fixture.saveSelectedMenu(NavigationMenu.SETTINGS)
+
+        // verify
+        verify(settings, never()).saveSelectedMenu(any())
+    }
+
+    @Test
+    fun shouldReturnExportFilename() {
+        // arrange
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        doReturn("wifi.csv").whenever(export).filename(eq(context), eq(ExportFormat.CSV), any())
+
+        // execute
+        val actual = fixture.exportFilename(context, ExportFormat.CSV)
+
+        // verify
+        assertThat(actual).isEqualTo("wifi.csv")
+        verify(export).filename(eq(context), eq(ExportFormat.CSV), any())
     }
 
     @Test
@@ -209,52 +259,54 @@ class MainViewModelTest {
     }
 
     @Test
-    fun shouldSaveExportToFileWhenNoDataReturnsFalse() {
-        // arrange
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val uri = android.net.Uri.parse("content://test/file.csv")
-        doReturn(WiFiData.EMPTY).whenever(scannerService).wiFiData()
-        doReturn(false).whenever(export).saveToUri(
-            context,
-            uri,
-            emptyList(),
-            com.vrem.wifianalyzer.export.ExportFormat.CSV,
-        )
+    fun shouldSaveExportToFileWhenNoDataReturnsFalse() =
+        runTest {
+            // arrange
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val uri = android.net.Uri.parse("content://test/file.csv")
+            doReturn(WiFiData.EMPTY).whenever(scannerService).wiFiData()
+            doReturn(false).whenever(export).saveToUri(
+                context,
+                uri,
+                emptyList(),
+                ExportFormat.CSV,
+            )
 
-        // execute
-        val actual = fixture.saveExportToFile(context, uri, com.vrem.wifianalyzer.export.ExportFormat.CSV)
+            // execute
+            val actual = fixture.saveExportToFile(context, uri, ExportFormat.CSV)
 
-        // verify
-        assertThat(actual).isFalse()
-        verify(scannerService).wiFiData()
-        verify(export).saveToUri(context, uri, emptyList(), com.vrem.wifianalyzer.export.ExportFormat.CSV)
-    }
+            // verify
+            assertThat(actual).isFalse()
+            verify(scannerService).wiFiData()
+            verify(export).saveToUri(context, uri, emptyList(), ExportFormat.CSV)
+        }
 
     @Test
-    fun shouldSaveExportToFileSuccessfully() {
-        // arrange
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val uri = android.net.Uri.parse("content://test/file.csv")
-        val wiFiDetail =
-            WiFiDetail(
-                wiFiIdentifier = WiFiIdentifier("SSID", "00:11:22:33:44:55"),
-                wiFiSignal = WiFiSignal(2412, 2412, WiFiWidth.MHZ_20, -50),
+    fun shouldSaveExportToFileSuccessfully() =
+        runTest {
+            // arrange
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val uri = android.net.Uri.parse("content://test/file.csv")
+            val wiFiDetail =
+                WiFiDetail(
+                    wiFiIdentifier = WiFiIdentifier("SSID", "00:11:22:33:44:55"),
+                    wiFiSignal = WiFiSignal(2412, 2412, WiFiWidth.MHZ_20, -50),
+                )
+            val wiFiData = WiFiData(listOf(wiFiDetail), com.vrem.wifianalyzer.wifi.model.WiFiConnection.EMPTY)
+            doReturn(wiFiData).whenever(scannerService).wiFiData()
+            doReturn(true).whenever(export).saveToUri(
+                context,
+                uri,
+                wiFiData.wiFiDetails,
+                ExportFormat.CSV,
             )
-        val wiFiData = WiFiData(listOf(wiFiDetail), com.vrem.wifianalyzer.wifi.model.WiFiConnection.EMPTY)
-        doReturn(wiFiData).whenever(scannerService).wiFiData()
-        doReturn(true).whenever(export).saveToUri(
-            context,
-            uri,
-            wiFiData.wiFiDetails,
-            com.vrem.wifianalyzer.export.ExportFormat.CSV,
-        )
 
-        // execute
-        val actual = fixture.saveExportToFile(context, uri, com.vrem.wifianalyzer.export.ExportFormat.CSV)
+            // execute
+            val actual = fixture.saveExportToFile(context, uri, ExportFormat.CSV)
 
-        // verify
-        assertThat(actual).isTrue()
-        verify(scannerService).wiFiData()
-        verify(export).saveToUri(context, uri, wiFiData.wiFiDetails, com.vrem.wifianalyzer.export.ExportFormat.CSV)
-    }
+            // verify
+            assertThat(actual).isTrue()
+            verify(scannerService).wiFiData()
+            verify(export).saveToUri(context, uri, wiFiData.wiFiDetails, ExportFormat.CSV)
+        }
 }

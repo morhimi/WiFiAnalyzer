@@ -61,7 +61,10 @@ internal class DataManager(
         timeGraphCache.clear()
     }
 
-    fun newSeries(wiFiDetails: Set<WiFiDetail>): Set<WiFiDetail> = wiFiDetails.plus(timeGraphCache.active())
+    fun newSeries(wiFiDetails: Set<WiFiDetail>): Set<WiFiDetail> {
+        val seen = wiFiDetails.mapTo(mutableSetOf()) { it.wiFiIdentifier }
+        return wiFiDetails + timeGraphCache.active().filterNot { it.wiFiIdentifier in seen }
+    }
 
     fun addData(
         graphWrapper: GraphWrapper,

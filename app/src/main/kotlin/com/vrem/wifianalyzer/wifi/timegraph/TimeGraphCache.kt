@@ -19,29 +19,39 @@ package com.vrem.wifianalyzer.wifi.timegraph
 
 import com.vrem.wifianalyzer.wifi.graphutils.MAX_NOT_SEEN_COUNT
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
+import com.vrem.wifianalyzer.wifi.model.WiFiIdentifier
+
+private data class NotSeenEntry(
+    val wiFiDetail: WiFiDetail,
+    val count: Int,
+)
 
 internal class TimeGraphCache {
-    private val notSeen: MutableMap<WiFiDetail, Int> = mutableMapOf()
+    private val notSeen: MutableMap<WiFiIdentifier, NotSeenEntry> = mutableMapOf()
 
     fun active(): Set<WiFiDetail> =
-        notSeen
-            .filterValues { it <= MAX_NOT_SEEN_COUNT }
-            .keys
-            .toSet()
+        notSeen.values
+            .filter { it.count <= MAX_NOT_SEEN_COUNT }
+            .mapTo(mutableSetOf()) { it.wiFiDetail }
 
     fun clear() {
-        notSeen.entries.removeAll { it.value > MAX_NOT_SEEN_COUNT }
+        notSeen.entries.removeAll { it.value.count > MAX_NOT_SEEN_COUNT }
     }
 
     fun add(wiFiDetail: WiFiDetail) {
-        notSeen[wiFiDetail] = (notSeen[wiFiDetail] ?: 0) + 1
+        val id = wiFiDetail.wiFiIdentifier
+        val current = notSeen[id]?.count ?: 0
+        notSeen[id] = NotSeenEntry(wiFiDetail, current + 1)
     }
 
     fun reset(wiFiDetail: WiFiDetail) {
-        if (wiFiDetail in notSeen) notSeen[wiFiDetail] = 0
+        val id = wiFiDetail.wiFiIdentifier
+        if (id in notSeen) {
+            notSeen[id] = NotSeenEntry(wiFiDetail, 0)
+        }
     }
 
     fun reset() = notSeen.clear()
 
-    val wiFiDetails: Set<WiFiDetail> get() = notSeen.keys
+    val wiFiDetails: Set<WiFiDetail> get() = notSeen.values.mapTo(mutableSetOf()) { it.wiFiDetail }
 }

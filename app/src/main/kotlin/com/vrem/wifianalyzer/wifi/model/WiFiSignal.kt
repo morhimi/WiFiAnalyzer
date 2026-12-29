@@ -80,16 +80,6 @@ data class WiFiSignal(
         return if (primaryChannel != centerChannel) "$channel($centerChannel)" else channel
     }
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-        other as WiFiSignal
-        if (primaryFrequency != other.primaryFrequency) return false
-        return wiFiWidth == other.wiFiWidth
-    }
-
-    override fun hashCode(): Int = 31 * primaryFrequency + wiFiWidth.hashCode()
-
     companion object {
         const val FREQUENCY_UNITS = "MHz"
 

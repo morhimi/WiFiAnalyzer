@@ -24,10 +24,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
+import com.vrem.wifianalyzer.wifi.scanner.WiFiScanViewModel
 
 private const val NAV_ANIMATION_DURATION = 220
 
@@ -37,6 +39,7 @@ fun MainNavigationGraph(
     onDetailClick: (WiFiDetail) -> Unit,
     onShowWiFiDetails: (List<WiFiDetail>) -> Unit = { details -> details.firstOrNull()?.let(onDetailClick) },
     modifier: Modifier = Modifier,
+    wiFiScanViewModel: WiFiScanViewModel = hiltViewModel(),
 ) {
     NavHost(
         navController = navController,
@@ -48,21 +51,29 @@ fun MainNavigationGraph(
         popExitTransition = { fadeOut(animationSpec = tween(NAV_ANIMATION_DURATION, easing = FastOutLinearInEasing)) },
     ) {
         composable<Screen.AccessPoints> {
-            AccessPointsRoute(onDetailClick = onDetailClick)
+            AccessPointsRoute(
+                onDetailClick = onDetailClick,
+                wiFiScanViewModel = wiFiScanViewModel,
+            )
         }
         composable<Screen.ChannelRating> {
-            ChannelRatingRoute(onDetailClick = onDetailClick)
+            ChannelRatingRoute(
+                onDetailClick = onDetailClick,
+                wiFiScanViewModel = wiFiScanViewModel,
+            )
         }
         composable<Screen.ChannelGraph> {
             ChannelGraphRoute(
                 onDetailClick = onDetailClick,
                 onShowWiFiDetails = onShowWiFiDetails,
+                wiFiScanViewModel = wiFiScanViewModel,
             )
         }
         composable<Screen.TimeGraph> {
             TimeGraphRoute(
                 onDetailClick = onDetailClick,
                 onShowWiFiDetails = onShowWiFiDetails,
+                wiFiScanViewModel = wiFiScanViewModel,
             )
         }
         composable<Screen.About> {

@@ -29,11 +29,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,15 +51,13 @@ import com.vrem.wifianalyzer.settings.SettingsScreen
 import com.vrem.wifianalyzer.vendor.VendorsScreen
 import com.vrem.wifianalyzer.vendor.VendorsViewModel
 import com.vrem.wifianalyzer.wifi.accesspoint.AccessPointsScreen
-import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import com.vrem.wifianalyzer.wifi.channelavailable.ChannelAvailableScreen
-import com.vrem.wifianalyzer.wifi.channelgraph.ChannelGraph
 import com.vrem.wifianalyzer.wifi.channelrating.ChannelRatingScreen
-import com.vrem.wifianalyzer.wifi.graphutils.GraphAdapter
 import com.vrem.wifianalyzer.wifi.graphutils.WiFiGraphScreen
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.scanner.WiFiScanViewModel
-import com.vrem.wifianalyzer.wifi.timegraph.TimeGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AccessPointsRoute(
@@ -115,21 +113,8 @@ fun ChannelGraphRoute(
     onShowWiFiDetails: (List<WiFiDetail>) -> Unit = { details -> details.firstOrNull()?.let(onDetailClick) },
     wiFiScanViewModel: WiFiScanViewModel = hiltViewModel(),
 ) {
-    val currentOnShowWiFiDetails by rememberUpdatedState(onShowWiFiDetails)
-
-    val graphAdapter =
-        remember {
-            val channelGraphs =
-                WiFiBand.entries.map {
-                    ChannelGraph(it, onShowWiFiDetails = { details -> currentOnShowWiFiDetails(details) })
-                }
-            GraphAdapter(channelGraphs)
-        }
-
-    DisposableEffect(graphAdapter) {
-        onDispose {
-            graphAdapter.destroy()
-        }
+    SideEffect {
+        wiFiScanViewModel.setOnShowChannelGraphDetails(onShowWiFiDetails)
     }
 
     val wiFiData by wiFiScanViewModel.wiFiData.collectAsStateWithLifecycle()
@@ -141,7 +126,7 @@ fun ChannelGraphRoute(
     WiFiGraphScreen(
         wiFiData = wiFiData,
         settingsData = settingsData,
-        graphAdapter = graphAdapter,
+        graphAdapter = wiFiScanViewModel.channelGraphAdapter,
         displayedChild = wiFiBand.ordinal,
         wiFiBandAvailable = wiFiScanViewModel.isBandAvailable(wiFiBand),
         wiFiBandName = stringResource(wiFiBand.textResource),
@@ -160,21 +145,8 @@ fun TimeGraphRoute(
     onShowWiFiDetails: (List<WiFiDetail>) -> Unit = { details -> details.firstOrNull()?.let(onDetailClick) },
     wiFiScanViewModel: WiFiScanViewModel = hiltViewModel(),
 ) {
-    val currentOnShowWiFiDetails by rememberUpdatedState(onShowWiFiDetails)
-
-    val graphAdapter =
-        remember {
-            val timeGraphs =
-                WiFiBand.entries.map {
-                    TimeGraph(it, onShowWiFiDetails = { details -> currentOnShowWiFiDetails(details) })
-                }
-            GraphAdapter(timeGraphs)
-        }
-
-    DisposableEffect(graphAdapter) {
-        onDispose {
-            graphAdapter.destroy()
-        }
+    SideEffect {
+        wiFiScanViewModel.setOnShowTimeGraphDetails(onShowWiFiDetails)
     }
 
     val wiFiData by wiFiScanViewModel.wiFiData.collectAsStateWithLifecycle()
@@ -186,7 +158,7 @@ fun TimeGraphRoute(
     WiFiGraphScreen(
         wiFiData = wiFiData,
         settingsData = settingsData,
-        graphAdapter = graphAdapter,
+        graphAdapter = wiFiScanViewModel.timeGraphAdapter,
         displayedChild = wiFiBand.ordinal,
         wiFiBandAvailable = wiFiScanViewModel.isBandAvailable(wiFiBand),
         wiFiBandName = stringResource(wiFiBand.textResource),
@@ -222,7 +194,10 @@ fun ChannelAvailableRoute(viewModel: MainViewModel = hiltViewModel()) {
 
 @Composable
 fun SettingsRoute(viewModel: MainViewModel = hiltViewModel()) {
-    SettingsScreen(settings = viewModel.settings)
+    SettingsScreen(
+        settings = viewModel.settings,
+        wiFiThrottleManager = viewModel.wiFiThrottleManager,
+    )
 }
 
 private data class LicenseDialogData(
@@ -237,7 +212,12 @@ fun AboutRoute(viewModel: AboutViewModel = hiltViewModel()) {
     var licenseData by remember { mutableStateOf<LicenseDialogData?>(null) }
 
     licenseData?.let { data ->
-        val text = readFile(context.resources, data.resourceId)
+        val text by produceState(initialValue = "", key1 = data.resourceId) {
+            value =
+                withContext(Dispatchers.IO) {
+                    readFile(context.resources, data.resourceId)
+                }
+        }
         AlertDialog(
             onDismissRequest = { licenseData = null },
             title = { Text(stringResource(data.titleId)) },

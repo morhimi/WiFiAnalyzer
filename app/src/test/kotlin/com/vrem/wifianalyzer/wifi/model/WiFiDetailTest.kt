@@ -30,6 +30,7 @@ class WiFiDetailTest {
     private val wiFiSignal = WiFiSignal(frequency, frequency, WiFiWidth.MHZ_20, level)
     private val wiFiAdditional = WiFiAdditional(vendorName, WiFiConnection.EMPTY)
     private val wiFiIdentifier = WiFiIdentifier(ssid, bssid)
+    private val same = WiFiDetail(WiFiIdentifier(ssid, bssid), wiFiSecurity, wiFiSignal, wiFiAdditional)
     private val other = WiFiDetail(WiFiIdentifier(ssid, bssid), WiFiSecurity("WPA-WPA3"))
     private val fixture = WiFiDetail(wiFiIdentifier, wiFiSecurity, wiFiSignal, wiFiAdditional)
 
@@ -43,10 +44,21 @@ class WiFiDetailTest {
     }
 
     @Test
-    fun equalsUsingIdentifier() {
+    fun equalsWithIdenticalFields() {
         // execute & validate
-        assertThat(other).isEqualTo(fixture)
-        assertThat(other).isNotSameAs(fixture)
+        assertThat(same).isEqualTo(fixture)
+        assertThat(same).isNotSameAs(fixture)
+    }
+
+    @Test
+    fun equalsReturnsFalseWhenSecurityOrSignalDiffers() {
+        // execute & validate
+        assertThat(other).isNotEqualTo(fixture)
+        val differentSignal =
+            fixture.copy(
+                wiFiSignal = WiFiSignal(frequency, frequency, WiFiWidth.MHZ_20, level - 10),
+            )
+        assertThat(differentSignal).isNotEqualTo(fixture)
     }
 
     @Test
@@ -82,9 +94,10 @@ class WiFiDetailTest {
     }
 
     @Test
-    fun hashCodeUsingIdentifier() {
+    fun hashCodeWithIdenticalFields() {
         // execute & validate
-        assertThat(other.hashCode()).isEqualTo(fixture.hashCode())
+        assertThat(same.hashCode()).isEqualTo(fixture.hashCode())
+        assertThat(other.hashCode()).isNotEqualTo(fixture.hashCode())
     }
 
     @Test

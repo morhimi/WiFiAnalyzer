@@ -26,6 +26,8 @@ import com.vrem.wifianalyzer.wifi.accesspoint.AccessPointViewType
 import com.vrem.wifianalyzer.wifi.accesspoint.ConnectionViewType
 import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import com.vrem.wifianalyzer.wifi.band.WiFiChannel
+import com.vrem.wifianalyzer.wifi.channelgraph.ChannelGraph
+import com.vrem.wifianalyzer.wifi.graphutils.GraphAdapter
 import com.vrem.wifianalyzer.wifi.manager.WiFiManagerWrapper
 import com.vrem.wifianalyzer.wifi.model.ChannelAPCount
 import com.vrem.wifianalyzer.wifi.model.ChannelRating
@@ -34,6 +36,7 @@ import com.vrem.wifianalyzer.wifi.model.WiFiData
 import com.vrem.wifianalyzer.wifi.model.WiFiDetail
 import com.vrem.wifianalyzer.wifi.predicate.makeAccessPointsPredicate
 import com.vrem.wifianalyzer.wifi.predicate.predicate
+import com.vrem.wifianalyzer.wifi.timegraph.TimeGraph
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,7 +47,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-class AccessPointsUiState(
+data class AccessPointsUiState(
     val wiFiData: WiFiData = WiFiData.EMPTY,
     val wiFiDetails: List<WiFiDetail> = emptyList(),
     val viewType: AccessPointViewType = AccessPointViewType.COMPLETE,
@@ -55,38 +58,9 @@ class AccessPointsUiState(
     val isScanning: Boolean = false,
     val isRefreshing: Boolean = false,
     val connectionViewType: ConnectionViewType = ConnectionViewType.COMPACT,
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is AccessPointsUiState) return false
-        return wiFiData == other.wiFiData &&
-            wiFiDetails == other.wiFiDetails &&
-            viewType == other.viewType &&
-            wiFiBand == other.wiFiBand &&
-            wiFiBandAvailable == other.wiFiBandAvailable &&
-            scanThrottleEnabled == other.scanThrottleEnabled &&
-            permissionEnabled == other.permissionEnabled &&
-            isScanning == other.isScanning &&
-            isRefreshing == other.isRefreshing &&
-            connectionViewType == other.connectionViewType
-    }
+)
 
-    override fun hashCode(): Int {
-        var result = wiFiData.hashCode()
-        result = 31 * result + wiFiDetails.hashCode()
-        result = 31 * result + viewType.hashCode()
-        result = 31 * result + wiFiBand.hashCode()
-        result = 31 * result + wiFiBandAvailable.hashCode()
-        result = 31 * result + scanThrottleEnabled.hashCode()
-        result = 31 * result + permissionEnabled.hashCode()
-        result = 31 * result + isScanning.hashCode()
-        result = 31 * result + isRefreshing.hashCode()
-        result = 31 * result + connectionViewType.hashCode()
-        return result
-    }
-}
-
-class ChannelRatingUiState(
+data class ChannelRatingUiState(
     val wiFiData: WiFiData = WiFiData.EMPTY,
     val wiFiBand: WiFiBand = WiFiBand.GHZ2,
     val wiFiChannels: List<WiFiChannel> = emptyList(),
@@ -98,146 +72,157 @@ class ChannelRatingUiState(
     val isScanning: Boolean = false,
     val isRefreshing: Boolean = false,
     val connectionViewType: ConnectionViewType = ConnectionViewType.COMPACT,
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is ChannelRatingUiState) return false
-        return wiFiData == other.wiFiData &&
-            wiFiBand == other.wiFiBand &&
-            wiFiChannels == other.wiFiChannels &&
-            bestChannels == other.bestChannels &&
-            channelRating == other.channelRating &&
-            wiFiBandAvailable == other.wiFiBandAvailable &&
-            scanThrottleEnabled == other.scanThrottleEnabled &&
-            permissionEnabled == other.permissionEnabled &&
-            isScanning == other.isScanning &&
-            isRefreshing == other.isRefreshing &&
-            connectionViewType == other.connectionViewType
-    }
-
-    override fun hashCode(): Int {
-        var result = wiFiData.hashCode()
-        result = 31 * result + wiFiBand.hashCode()
-        result = 31 * result + wiFiChannels.hashCode()
-        result = 31 * result + bestChannels.hashCode()
-        result = 31 * result + channelRating.hashCode()
-        result = 31 * result + wiFiBandAvailable.hashCode()
-        result = 31 * result + scanThrottleEnabled.hashCode()
-        result = 31 * result + permissionEnabled.hashCode()
-        result = 31 * result + isScanning.hashCode()
-        result = 31 * result + isRefreshing.hashCode()
-        result = 31 * result + connectionViewType.hashCode()
-        return result
-    }
-}
+)
 
 @HiltViewModel
-class WiFiScanViewModel
+class WiFiScanViewModel(
+    val scannerService: ScannerService,
+    val settings: Settings,
+    private val wiFiManagerWrapper: WiFiManagerWrapper,
+    private val permissionService: PermissionService,
+    channelGraphAdapterFactory: ((List<WiFiDetail>) -> Unit) -> GraphAdapter,
+    timeGraphAdapterFactory: ((List<WiFiDetail>) -> Unit) -> GraphAdapter,
+) : ViewModel() {
     @Inject
     constructor(
-        val scannerService: ScannerService,
-        val settings: Settings,
-        private val wiFiManagerWrapper: WiFiManagerWrapper,
-        private val permissionService: PermissionService,
-    ) : ViewModel() {
-        val wiFiData: StateFlow<WiFiData> = scannerService.wiFiDataFlow
-        val isScanning: StateFlow<Boolean> = scannerService.runningFlow
-        val settingsData: StateFlow<SettingsData> = settings.settingsData
+        scannerService: ScannerService,
+        settings: Settings,
+        wiFiManagerWrapper: WiFiManagerWrapper,
+        permissionService: PermissionService,
+    ) : this(
+        scannerService = scannerService,
+        settings = settings,
+        wiFiManagerWrapper = wiFiManagerWrapper,
+        permissionService = permissionService,
+        channelGraphAdapterFactory = { onShow ->
+            GraphAdapter(WiFiBand.entries.map { ChannelGraph(it, onShowWiFiDetails = onShow) })
+        },
+        timeGraphAdapterFactory = { onShow ->
+            GraphAdapter(WiFiBand.entries.map { TimeGraph(it, onShowWiFiDetails = onShow) })
+        },
+    )
 
-        private val _isRefreshing = MutableStateFlow(false)
-        val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+    private var onShowChannelGraphDetails: (List<WiFiDetail>) -> Unit = {}
+    private var onShowTimeGraphDetails: (List<WiFiDetail>) -> Unit = {}
 
-        val isScanThrottleEnabled: Boolean
-            get() = wiFiManagerWrapper.isScanThrottleEnabled()
+    val channelGraphAdapter: GraphAdapter =
+        channelGraphAdapterFactory { details -> onShowChannelGraphDetails(details) }
 
-        val isPermissionEnabled: Boolean
-            get() = permissionService.enabled()
+    val timeGraphAdapter: GraphAdapter =
+        timeGraphAdapterFactory { details -> onShowTimeGraphDetails(details) }
 
-        fun isBandAvailable(band: WiFiBand): Boolean = band.available(wiFiManagerWrapper)
+    fun setOnShowChannelGraphDetails(listener: (List<WiFiDetail>) -> Unit) {
+        onShowChannelGraphDetails = listener
+    }
 
-        val accessPointsUiState: StateFlow<AccessPointsUiState> =
-            combine(
-                wiFiData,
-                settingsData,
-                isScanning,
-                isRefreshing,
-            ) { wiFiData, settingsData, isScanning, isRefreshing ->
-                val wiFiDetails =
-                    wiFiData.wiFiDetails(
-                        makeAccessPointsPredicate(settingsData),
-                        settingsData.sortBy,
-                        settingsData.groupBy,
-                    )
-                val wiFiBand = settingsData.wiFiBand
-                AccessPointsUiState(
-                    wiFiData = wiFiData,
-                    wiFiDetails = wiFiDetails,
-                    viewType = settingsData.accessPointView,
-                    wiFiBand = wiFiBand,
-                    wiFiBandAvailable = wiFiBand.available(wiFiManagerWrapper),
-                    scanThrottleEnabled = wiFiManagerWrapper.isScanThrottleEnabled(),
-                    permissionEnabled = permissionService.enabled(),
-                    isScanning = isScanning,
-                    isRefreshing = isRefreshing,
-                    connectionViewType = settingsData.connectionViewType,
+    fun setOnShowTimeGraphDetails(listener: (List<WiFiDetail>) -> Unit) {
+        onShowTimeGraphDetails = listener
+    }
+
+    public override fun onCleared() {
+        super.onCleared()
+        channelGraphAdapter.destroy()
+        timeGraphAdapter.destroy()
+    }
+
+    val wiFiData: StateFlow<WiFiData> = scannerService.wiFiDataFlow
+    val isScanning: StateFlow<Boolean> = scannerService.runningFlow
+    val settingsData: StateFlow<SettingsData> = settings.settingsData
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    val isScanThrottleEnabled: Boolean
+        get() = wiFiManagerWrapper.isScanThrottleEnabled()
+
+    val isPermissionEnabled: Boolean
+        get() = permissionService.enabled()
+
+    fun isBandAvailable(band: WiFiBand): Boolean = band.available(wiFiManagerWrapper)
+
+    val accessPointsUiState: StateFlow<AccessPointsUiState> =
+        combine(
+            wiFiData,
+            settingsData,
+            isScanning,
+            isRefreshing,
+        ) { wiFiData, settingsData, isScanning, isRefreshing ->
+            val wiFiDetails =
+                wiFiData.wiFiDetails(
+                    makeAccessPointsPredicate(settingsData),
+                    settingsData.sortBy,
+                    settingsData.groupBy,
                 )
-            }.stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = AccessPointsUiState(),
+            val wiFiBand = settingsData.wiFiBand
+            AccessPointsUiState(
+                wiFiData = wiFiData,
+                wiFiDetails = wiFiDetails,
+                viewType = settingsData.accessPointView,
+                wiFiBand = wiFiBand,
+                wiFiBandAvailable = wiFiBand.available(wiFiManagerWrapper),
+                scanThrottleEnabled = wiFiManagerWrapper.isScanThrottleEnabled(),
+                permissionEnabled = permissionService.enabled(),
+                isScanning = isScanning,
+                isRefreshing = isRefreshing,
+                connectionViewType = settingsData.connectionViewType,
             )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AccessPointsUiState(),
+        )
 
-        val channelRatingUiState: StateFlow<ChannelRatingUiState> =
-            combine(
-                wiFiData,
-                settingsData,
-                isScanning,
-                isRefreshing,
-            ) { wiFiData, settingsData, isScanning, isRefreshing ->
-                val wiFiBand = settingsData.wiFiBand
-                val countryCode = settingsData.countryCode
-                val channelRating = ChannelRating()
-                val wiFiChannels = wiFiBand.wiFiChannels.availableChannels(wiFiBand, countryCode)
-                channelRating.wiFiDetails(
-                    wiFiData.wiFiDetails(
-                        wiFiBand.predicate(),
-                        SortBy.STRENGTH,
-                    ),
-                )
-                val bestChannels = channelRating.bestChannels(wiFiBand, wiFiChannels)
-
-                ChannelRatingUiState(
-                    wiFiData = wiFiData,
-                    wiFiBand = wiFiBand,
-                    wiFiChannels = wiFiChannels,
-                    bestChannels = bestChannels,
-                    channelRating = channelRating,
-                    wiFiBandAvailable = wiFiBand.available(wiFiManagerWrapper),
-                    scanThrottleEnabled = wiFiManagerWrapper.isScanThrottleEnabled(),
-                    permissionEnabled = permissionService.enabled(),
-                    isScanning = isScanning,
-                    isRefreshing = isRefreshing,
-                    connectionViewType = settingsData.connectionViewType,
-                )
-            }.stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = ChannelRatingUiState(),
+    val channelRatingUiState: StateFlow<ChannelRatingUiState> =
+        combine(
+            wiFiData,
+            settingsData,
+            isScanning,
+            isRefreshing,
+        ) { wiFiData, settingsData, isScanning, isRefreshing ->
+            val wiFiBand = settingsData.wiFiBand
+            val countryCode = settingsData.countryCode
+            val channelRating = ChannelRating()
+            val wiFiChannels = wiFiBand.wiFiChannels.availableChannels(wiFiBand, countryCode)
+            channelRating.wiFiDetails(
+                wiFiData.wiFiDetails(
+                    wiFiBand.predicate(),
+                    SortBy.STRENGTH,
+                ),
             )
+            val bestChannels = channelRating.bestChannels(wiFiBand, wiFiChannels)
 
-        fun update() {
-            scannerService.update()
-        }
+            ChannelRatingUiState(
+                wiFiData = wiFiData,
+                wiFiBand = wiFiBand,
+                wiFiChannels = wiFiChannels,
+                bestChannels = bestChannels,
+                channelRating = channelRating,
+                wiFiBandAvailable = wiFiBand.available(wiFiManagerWrapper),
+                scanThrottleEnabled = wiFiManagerWrapper.isScanThrottleEnabled(),
+                permissionEnabled = permissionService.enabled(),
+                isScanning = isScanning,
+                isRefreshing = isRefreshing,
+                connectionViewType = settingsData.connectionViewType,
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ChannelRatingUiState(),
+        )
 
-        fun refresh() {
-            if (_isRefreshing.value) return
-            viewModelScope.launch {
-                _isRefreshing.value = true
-                try {
-                    update()
-                } finally {
-                    _isRefreshing.value = false
-                }
+    fun update() {
+        scannerService.update()
+    }
+
+    fun refresh() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                update()
+            } finally {
+                _isRefreshing.value = false
             }
         }
     }
+}

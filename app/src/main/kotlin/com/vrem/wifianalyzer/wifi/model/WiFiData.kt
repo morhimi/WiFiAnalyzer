@@ -19,7 +19,7 @@ package com.vrem.wifianalyzer.wifi.model
 
 import com.vrem.wifianalyzer.wifi.predicate.Predicate
 
-class WiFiData(
+data class WiFiData(
     val wiFiDetails: List<WiFiDetail>,
     val wiFiConnection: WiFiConnection,
 ) {
@@ -81,8 +81,8 @@ class WiFiData(
         wiFiDetail: WiFiDetail,
         connection: WiFiDetail,
     ): WiFiDetail =
-        when (wiFiDetail) {
-            connection -> connection
+        when (wiFiDetail.wiFiIdentifier) {
+            connection.wiFiIdentifier -> connection
             else -> wiFiDetail
         }
 

@@ -81,7 +81,10 @@ class SeriesLabel(
         chartWidth: Float = 0f,
         chartHeight: Float = 0f,
     ): List<WiFiDetail> {
-        val validSeries = seriesSnapshot.filter { it.wiFiDetail != PLACEHOLDER_DETAIL && it.dataPoints.isNotEmpty() }
+        val validSeries =
+            seriesSnapshot.filter {
+                it.wiFiDetail.wiFiIdentifier != PLACEHOLDER_DETAIL.wiFiIdentifier && it.dataPoints.isNotEmpty()
+            }
         if (validSeries.isEmpty()) return emptyList()
 
         val context = lastDrawingContext

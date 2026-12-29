@@ -37,9 +37,14 @@ internal class Cache(
     private val settings: Settings,
 ) {
     private val scanResults: ArrayDeque<List<ScanResult>> = ArrayDeque(MAXIMUM)
+
+    @Volatile
     var wifiInfo: WifiInfo? = null
+
+    @Volatile
     var wiFiIpAddress: String = String.EMPTY
 
+    @Synchronized
     fun scanResults(): List<CacheResult> =
         combineCache()
             .groupingBy { CacheKey(it.BSSID, it.ssid()) }
@@ -48,6 +53,7 @@ internal class Cache(
             }.values
             .toList()
 
+    @Synchronized
     fun add(scanResults: List<ScanResult>) {
         val size = size()
         while (this.scanResults.size >= size) {
@@ -57,8 +63,10 @@ internal class Cache(
         this.scanResults.addFirst(validScanResults)
     }
 
+    @Synchronized
     fun first(): List<ScanResult> = scanResults.first()
 
+    @Synchronized
     fun last(): List<ScanResult> = scanResults.last()
 
     fun size(): Int =

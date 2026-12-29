@@ -31,6 +31,7 @@ class WiFiSignalTest {
     private val channelStart = 2
     private val channelEnd = 10
     private val level = -65
+    private val same = WiFiSignal(primaryFrequency, centerFrequency, WiFiWidth.MHZ_40, level)
     private val other = WiFiSignal(primaryFrequency, centerFrequency + 10, WiFiWidth.MHZ_40, level + 10)
     private val fixture = WiFiSignal(primaryFrequency, centerFrequency, WiFiWidth.MHZ_40, level)
 
@@ -129,10 +130,19 @@ class WiFiSignalTest {
     }
 
     @Test
-    fun equalsUsingPrimaryFrequencyAndWidth() {
+    fun equalsWithIdenticalFields() {
         // execute & validate
-        assertThat(other).isEqualTo(fixture)
-        assertThat(other).isNotSameAs(fixture)
+        assertThat(same).isEqualTo(fixture)
+        assertThat(same).isNotSameAs(fixture)
+    }
+
+    @Test
+    fun equalsReturnsFalseForDifferentCenterFrequencyOrLevel() {
+        assertThat(other).isNotEqualTo(fixture)
+        val differentLevel = WiFiSignal(primaryFrequency, centerFrequency, WiFiWidth.MHZ_40, level + 5)
+        assertThat(fixture).isNotEqualTo(differentLevel)
+        val differentCenter = WiFiSignal(primaryFrequency, centerFrequency + 5, WiFiWidth.MHZ_40, level)
+        assertThat(fixture).isNotEqualTo(differentCenter)
     }
 
     @Test
@@ -163,9 +173,10 @@ class WiFiSignalTest {
     }
 
     @Test
-    fun hashCodeUsingPrimaryFrequencyAndWidth() {
+    fun hashCodeWithIdenticalFields() {
         // execute & validate
-        assertThat(other.hashCode()).isEqualTo(fixture.hashCode())
+        assertThat(same.hashCode()).isEqualTo(fixture.hashCode())
+        assertThat(other.hashCode()).isNotEqualTo(fixture.hashCode())
     }
 
     @Test

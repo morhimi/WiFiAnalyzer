@@ -17,11 +17,17 @@
  */
 package com.vrem.wifianalyzer.wifi.scanner
 
+import android.os.Build
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vrem.wifianalyzer.permission.PermissionService
 import com.vrem.wifianalyzer.settings.Settings
 import com.vrem.wifianalyzer.settings.SettingsData
+import com.vrem.wifianalyzer.wifi.channelgraph.ChannelGraph
+import com.vrem.wifianalyzer.wifi.graphutils.GraphAdapter
 import com.vrem.wifianalyzer.wifi.manager.WiFiManagerWrapper
 import com.vrem.wifianalyzer.wifi.model.WiFiData
+import com.vrem.wifianalyzer.wifi.model.WiFiDetail
+import com.vrem.wifianalyzer.wifi.timegraph.TimeGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,11 +40,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.Config
 
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class WiFiScanViewModelTest {
     private val scannerService: ScannerService = mock()
     private val settings: Settings = mock()
@@ -316,5 +326,43 @@ class WiFiScanViewModelTest {
         assertThat(isRefreshingDuringUpdate).isTrue()
         assertThat(fixture.isRefreshing.value).isFalse()
         verify(scannerService).update()
+    }
+
+    @Test
+    fun channelAndTimeGraphDetailsCallbacksForwardToListeners() {
+        var channelDetails: List<WiFiDetail> = emptyList()
+        var timeDetails: List<WiFiDetail> = emptyList()
+        fixture.setOnShowChannelGraphDetails { channelDetails = it }
+        fixture.setOnShowTimeGraphDetails { timeDetails = it }
+
+        val channelGraph = fixture.channelGraphAdapter.graphNotifiers.first() as ChannelGraph
+        val timeGraph = fixture.timeGraphAdapter.graphNotifiers.first() as TimeGraph
+
+        channelGraph.graphWrapper.onShowWiFiDetails(listOf(testWiFiDetail))
+        timeGraph.graphWrapper.onShowWiFiDetails(listOf(testWiFiDetail))
+
+        assertThat(channelDetails).containsExactly(testWiFiDetail)
+        assertThat(timeDetails).containsExactly(testWiFiDetail)
+    }
+
+    @Test
+    fun onClearedDestroysGraphAdapters() {
+        val channelGraphAdapter: GraphAdapter = mock()
+        val timeGraphAdapter: GraphAdapter = mock()
+        org.mockito.kotlin.clearInvocations(scannerService, settings)
+        val customViewModel =
+            WiFiScanViewModel(
+                scannerService = scannerService,
+                settings = settings,
+                wiFiManagerWrapper = wiFiManagerWrapper,
+                permissionService = permissionService,
+                channelGraphAdapterFactory = { channelGraphAdapter },
+                timeGraphAdapterFactory = { timeGraphAdapter },
+            )
+
+        customViewModel.onCleared()
+
+        verify(channelGraphAdapter).destroy()
+        verify(timeGraphAdapter).destroy()
     }
 }

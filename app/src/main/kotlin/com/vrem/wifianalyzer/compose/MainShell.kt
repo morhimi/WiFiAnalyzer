@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,10 @@ fun WiFiAnalyzerApp(
     var activeDetailList by remember { mutableStateOf<List<WiFiDetail>?>(null) }
     var aliasEditDetail by remember { mutableStateOf<WiFiDetail?>(null) }
 
+    LaunchedEffect(currentMenu) {
+        mainViewModel.saveSelectedMenu(currentMenu)
+    }
+
     val createDocumentLauncher =
         androidx.activity.compose.rememberLauncherForActivityResult(
             contract =
@@ -114,11 +119,13 @@ fun WiFiAnalyzerApp(
                 ),
         ) { uri ->
             uri?.let {
-                val success = mainViewModel.saveExportToFile(context, it, pendingExportFormat)
-                if (success) {
-                    Toast.makeText(context, R.string.export_save_success, Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, R.string.export_save_failed, Toast.LENGTH_LONG).show()
+                scope.launch {
+                    val success = mainViewModel.saveExportToFile(context, it, pendingExportFormat)
+                    if (success) {
+                        Toast.makeText(context, R.string.export_save_success, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, R.string.export_save_failed, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -142,7 +149,7 @@ fun WiFiAnalyzerApp(
             },
             onSaveToFile = { format ->
                 pendingExportFormat = format
-                val defaultFilename = mainViewModel.export.filename(context, format)
+                val defaultFilename = mainViewModel.exportFilename(context, format)
                 createDocumentLauncher.launch(defaultFilename)
             },
         )
@@ -237,7 +244,7 @@ fun WiFiAnalyzerApp(
                     isScanning = isScanning,
                     onToggleScanner = { mainViewModel.toggleScanning() },
                     onOpenDrawer = { scope.launch { drawerState.open() } },
-                    onBandSelected = { band -> settings.wiFiBand(band) },
+                    onBandSelected = { band -> mainViewModel.selectWiFiBand(band) },
                     onFilterClick = { showFilterDialog = true },
                 )
             },

@@ -118,4 +118,28 @@ class FilterDialogTest {
         composeTestRule.onNodeWithText("Close").performClick()
         assertThat(dismissed).isTrue()
     }
+
+    @Test
+    fun reloadsFiltersAdapterFromSettingsAndHidesWiFiBandWhenNotAccessPoints() {
+        settingsDataFlow.value =
+            SettingsData(
+                selectedMenu = NavigationMenu.CHANNEL_GRAPH,
+                filterSsids = setOf("MyHomeWiFi"),
+            )
+
+        composeTestRule.setContent {
+            WiFiAnalyzerTheme {
+                FilterDialog(
+                    filtersAdapter = filtersAdapter,
+                    settings = settings,
+                    onApply = {},
+                    onReset = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("MyHomeWiFi").assertExists()
+        composeTestRule.onNodeWithText("Wi-Fi Band").assertDoesNotExist()
+    }
 }

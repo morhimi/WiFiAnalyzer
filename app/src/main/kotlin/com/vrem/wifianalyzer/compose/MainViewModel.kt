@@ -23,13 +23,19 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import com.vrem.wifianalyzer.export.Export
 import com.vrem.wifianalyzer.export.ExportFormat
+import com.vrem.wifianalyzer.navigation.MAIN_NAVIGATION
+import com.vrem.wifianalyzer.navigation.NavigationMenu
 import com.vrem.wifianalyzer.settings.Settings
 import com.vrem.wifianalyzer.settings.SettingsData
+import com.vrem.wifianalyzer.wifi.band.WiFiBand
 import com.vrem.wifianalyzer.wifi.filter.adapter.FiltersAdapter
 import com.vrem.wifianalyzer.wifi.model.ApAliasService
 import com.vrem.wifianalyzer.wifi.scanner.ScannerService
+import com.vrem.wifianalyzer.wifi.shizuku.WiFiThrottleManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -41,6 +47,7 @@ class MainViewModel
         val apAliasService: ApAliasService,
         val filtersAdapter: FiltersAdapter,
         val export: Export,
+        val wiFiThrottleManager: WiFiThrottleManager,
     ) : ViewModel() {
         val settingsData: StateFlow<SettingsData> = settings.settingsData
         val isScanning: StateFlow<Boolean> = scannerService.runningFlow
@@ -51,6 +58,16 @@ class MainViewModel
 
         fun updateScan() {
             scannerService.update()
+        }
+
+        fun selectWiFiBand(wiFiBand: WiFiBand) {
+            settings.wiFiBand(wiFiBand)
+        }
+
+        fun saveSelectedMenu(navigationMenu: NavigationMenu) {
+            if (MAIN_NAVIGATION.contains(navigationMenu)) {
+                settings.saveSelectedMenu(navigationMenu)
+            }
         }
 
         fun saveAlias(
@@ -66,6 +83,11 @@ class MainViewModel
             scannerService.update()
         }
 
+        fun exportFilename(
+            context: Context,
+            format: ExportFormat,
+        ): String = export.filename(context, format)
+
         fun exportIntent(
             context: Context,
             format: ExportFormat = ExportFormat.CSV,
@@ -75,12 +97,14 @@ class MainViewModel
             return export.export(context, wiFiDetails, format)
         }
 
-        fun saveExportToFile(
+        suspend fun saveExportToFile(
             context: Context,
             uri: Uri,
             format: ExportFormat,
         ): Boolean {
             val wiFiDetails = scannerService.wiFiData().wiFiDetails
-            return export.saveToUri(context, uri, wiFiDetails, format)
+            return withContext(Dispatchers.IO) {
+                export.saveToUri(context, uri, wiFiDetails, format)
+            }
         }
     }

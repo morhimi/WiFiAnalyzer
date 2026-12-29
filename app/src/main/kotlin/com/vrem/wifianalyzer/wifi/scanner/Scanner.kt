@@ -42,11 +42,13 @@ internal class Scanner(
     private val _wiFiDataFlow = MutableStateFlow(WiFiData.EMPTY)
     override val wiFiDataFlow: StateFlow<WiFiData> = _wiFiDataFlow.asStateFlow()
 
+    @Volatile
     private var wiFiData: WiFiData = WiFiData.EMPTY
     private var initialScan: Boolean = false
 
     val periodicScan: PeriodicScan = periodicScan ?: PeriodicScan(this, settings)
 
+    @Synchronized
     override fun update() {
         wiFiManagerWrapper.enableWiFi()
         if (permissionService.enabled()) {
@@ -64,6 +66,7 @@ internal class Scanner(
         _wiFiDataFlow.value = wiFiData
     }
 
+    @Synchronized
     internal fun onConnectionChanged() {
         if (cache != null) {
             cache.wifiInfo = wiFiManagerWrapper.wiFiInfo()

@@ -85,7 +85,7 @@ class MarkerInteraction(
         val pointMap = mutableMapOf<Long, MutableList<WiFiDetail>>()
         val list = mutableListOf<WiFiDetail>()
         entries
-            .filter { it.key != PLACEHOLDER_DETAIL }
+            .filter { it.key.wiFiIdentifier != PLACEHOLDER_DETAIL.wiFiIdentifier }
             .forEach { entry ->
                 val wiFiDetail = entry.value.wiFiDetail
                 list.add(wiFiDetail)
