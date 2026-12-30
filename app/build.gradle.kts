@@ -86,6 +86,8 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.compose.ui.test.manifest)
     // Android Test Dependencies
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidTest.espresso.contrib)
     androidTestImplementation(libs.androidTest.espresso.core)
     androidTestImplementation(libs.androidTest.androidx.ext.junit.ktx)

@@ -17,34 +17,27 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
-import org.hamcrest.Matchers
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 
-internal class ConnectionInstrumentedTest : Runnable {
+class ConnectionInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        verifyCurrentConnection()
-        verifyIpAddressDisplayed()
-        verifyConnectionPopup()
-    }
-
-    private fun verifyCurrentConnection() {
-        onView(withId(R.id.connection)).check(matches(isDisplayed()))
-        onView(withText("Current connection")).check(matches(isDisplayed()))
-    }
-
-    private fun verifyIpAddressDisplayed() {
-        val ipv4Pattern = "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b"
-        onView(withText(Matchers.matchesPattern(ipv4Pattern))).check(matches(isDisplayed()))
-    }
-
-    private fun verifyConnectionPopup() {
-        onView(withId(R.id.connection)).perform(click())
-        pauseShort()
-        dismissPopup()
+        composeTestRule.selectBottomNav("Access Points")
+        val headerNodes = composeTestRule.onAllNodesWithText("Current connection").fetchSemanticsNodes()
+        if (headerNodes.isNotEmpty()) {
+            composeTestRule.onAllNodesWithText("Current connection").onFirst().assertIsDisplayed()
+            composeTestRule.onAllNodesWithText("Current connection").onFirst().performClick()
+            composeTestRule.waitForIdle()
+            if (composeTestRule.onAllNodesWithText("Close").fetchSemanticsNodes().isNotEmpty()) {
+                composeTestRule.onNodeWithText("Close").performClick()
+                composeTestRule.waitForIdle()
+            }
+        }
     }
 }

@@ -17,26 +17,32 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.pressBack
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 
-internal class NavigationInstrumentedTest : Runnable {
+class NavigationInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        listOf(
-            R.id.nav_drawer_channel_rating to "Channel Rating",
-            R.id.nav_drawer_channel_graph to "Channel Graph",
-            R.id.nav_drawer_time_graph to "Time Graph",
-            R.id.nav_drawer_access_points to "Access Points",
-            R.id.nav_drawer_channel_available to "Available Channels",
-            R.id.nav_drawer_vendors to "Vendors",
-        ).forEach { (menuItemId, title) ->
-            selectMenuItem(menuItemId, title)
+        val destinations =
+            listOf(
+                "Channel Rating",
+                "Channel Graph",
+                "Time Graph",
+                "Access Points",
+                "Available Channels",
+                "Vendors",
+                "Settings",
+                "About",
+            )
+
+        destinations.forEach { title ->
+            composeTestRule.selectDrawerItem(title)
+            composeTestRule.onAllNodesWithText(title).onFirst().assertIsDisplayed()
         }
-        listOf(
-            R.id.nav_drawer_settings to "Settings",
-            R.id.nav_drawer_about to "About",
-        ).forEach { (menuItemId, title) ->
-            selectMenuItem(menuItemId, title)
-            pressBack()
-        }
+
+        composeTestRule.returnToHome()
     }
 }

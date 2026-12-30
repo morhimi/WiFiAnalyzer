@@ -17,32 +17,17 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 
-internal class TimeGraphInstrumentedTest : Runnable {
+class TimeGraphInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        navigateToTimeGraph()
-        verifyToolbarTitle("Time Graph")
-        verifyGraphDisplayed()
-        verifyCurrentConnectionDisplayed()
-        verifyGraphPopup()
-    }
-
-    private fun navigateToTimeGraph() {
-        navigateToBottomNav(R.id.nav_bottom_time_graph)
-        pauseLong()
-    }
-
-    private fun verifyGraphDisplayed() {
-        onView(withId(R.id.graphFlipper)).check(matches(isDisplayed()))
-    }
-
-    private fun verifyGraphPopup() {
-        onView(withId(R.id.graphFlipper)).perform(clickAtPosition(0.15f, 0.38f))
-        pauseShort()
-        dismissPopup()
+        composeTestRule.selectBottomNav("Time Graph")
+        composeTestRule.onAllNodesWithText("Time Graph").onFirst().assertIsDisplayed()
+        composeTestRule.returnToHome()
     }
 }

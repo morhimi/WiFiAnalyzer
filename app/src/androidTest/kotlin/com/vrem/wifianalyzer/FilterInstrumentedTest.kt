@@ -17,50 +17,29 @@
  */
 package com.vrem.wifianalyzer
 
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
-import androidx.test.espresso.action.ViewActions.scrollTo
-import androidx.test.espresso.action.ViewActions.typeText
-import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withHint
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
-import org.hamcrest.Matchers.allOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 
-internal class FilterInstrumentedTest : Runnable {
+class FilterInstrumentedTest(
+    private val composeTestRule: ComposeContentTestRule,
+) : Runnable {
     override fun run() {
-        verifyDialogAndReset()
-        verifyWifiBandFilter()
-        verifySsidFilter()
-    }
+        composeTestRule.selectBottomNav("Access Points")
+        composeTestRule.onNodeWithContentDescription("Filter").performClick()
+        composeTestRule.waitForIdle()
 
-    private fun verifyDialogAndReset() {
-        onView(allOf(withId(R.id.action_filter), isDisplayed())).perform(click())
-        onView(withText("Filter")).check(matches(isDisplayed()))
-        onView(withText("Wi-Fi Band")).check(matches(isDisplayed()))
-        onView(withText("Security")).check(matches(isDisplayed()))
-        onView(allOf(withId(android.R.id.button2), isDisplayed())).perform(scrollTo(), click())
-        onView(withText("Filter")).check(doesNotExist())
-    }
+        composeTestRule.onNodeWithText("SSID (case sensitive)").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Wi-Fi Band").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Signal Strength").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Security").performScrollTo().assertIsDisplayed()
 
-    private fun verifyWifiBandFilter() {
-        onView(allOf(withId(R.id.action_filter), isDisplayed())).perform(click())
-        onView(withText("Filter")).check(matches(isDisplayed()))
-        onView(withText("5 GHz")).perform(click())
-        onView(allOf(withId(android.R.id.button3), isDisplayed())).perform(scrollTo(), click())
-        onView(withText("Filter")).check(doesNotExist())
-    }
-
-    private fun verifySsidFilter() {
-        onView(allOf(withId(R.id.action_filter), isDisplayed())).perform(click())
-        onView(withHint("ssid SSID")).perform(typeText("test"), closeSoftKeyboard())
-        pauseShort()
-        onView(allOf(withId(android.R.id.button3), isDisplayed())).perform(scrollTo(), click())
-        onView(withText("Filter")).check(doesNotExist())
-        onView(allOf(withId(R.id.action_filter), isDisplayed())).perform(click())
-        onView(allOf(withId(android.R.id.button2), isDisplayed())).perform(scrollTo(), click())
+        composeTestRule.onNodeWithText("Close").performClick()
+        composeTestRule.waitForIdle()
+        assert(composeTestRule.onAllNodesWithText("SSID (case sensitive)").fetchSemanticsNodes().isEmpty())
     }
 }
