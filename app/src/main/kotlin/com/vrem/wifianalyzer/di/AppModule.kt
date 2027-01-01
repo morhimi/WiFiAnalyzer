@@ -176,8 +176,18 @@ object AppModule {
     fun provideWiFiThrottleManager(
         settings: Settings,
         shizukuRunner: com.vrem.wifianalyzer.wifi.shizuku.ShizukuRunner,
-        contentResolver: ContentResolver,
+        scanThrottleSwitch: com.vrem.wifianalyzer.wifi.shizuku.ScanThrottleSwitch,
     ): com.vrem.wifianalyzer.wifi.shizuku.WiFiThrottleManager =
         com.vrem.wifianalyzer.wifi.shizuku
-            .WiFiThrottleManager(settings, shizukuRunner, contentResolver)
+            .WiFiThrottleManager(settings, shizukuRunner, scanThrottleSwitch)
+
+    @Provides
+    @Singleton
+    fun provideScanThrottleSwitch(
+        @ApplicationContext context: Context,
+        contentResolver: ContentResolver,
+        wifiManager: WifiManager,
+    ): com.vrem.wifianalyzer.wifi.shizuku.ScanThrottleSwitch =
+        com.vrem.wifianalyzer.wifi.shizuku
+            .ScanThrottleSwitch(contentResolver, wifiManager, context.packageCodePath)
 }
