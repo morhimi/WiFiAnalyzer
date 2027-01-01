@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"Katkıda Bulunanlar"</string>
-    <string name="about_description_text">"Android için geliştirilmiş açık kaynaklı WiFiAnalyzer ile Wi-Fi ağ durumunu, sinyal gücünü kontrol ederek ve kalabalık kanalları belirleyerek Wi-Fi ağınızı iyileştirin"</string>
+    <string name="about_description_text">"Android için geliştirilmiş açık kaynaklı WaveNook ile Wi-Fi ağ durumunu, sinyal gücünü kontrol ederek ve kalabalık kanalları belirleyerek Wi-Fi ağınızı iyileştirin"</string>
     <string name="about_description_title">"Açıklama:"</string>
     <string name="about_documentation">"Dokümantasyon:"</string>
     <string name="about_faq">"SSS:"</string>

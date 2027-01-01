@@ -27,12 +27,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
@@ -58,6 +61,8 @@ fun AccessPointItem(
     modifier: Modifier = Modifier,
     isChild: Boolean = false,
     expanded: Boolean = false,
+    onToggleExpanded: (() -> Unit)? = null,
+    showTitle: Boolean = true,
 ) {
     Row(
         modifier =
@@ -71,27 +76,34 @@ fun AccessPointItem(
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!isChild && wiFiDetail.children.isNotEmpty()) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                id = if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
-                            ),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+            if (showTitle) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onToggleExpanded != null && wiFiDetail.children.isNotEmpty()) {
+                        IconButton(onClick = onToggleExpanded) {
+                            Icon(
+                                painter =
+                                    painterResource(
+                                        id = if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
+                                    ),
+                                contentDescription =
+                                    stringResource(
+                                        id = if (expanded) R.string.ap_group_collapse else R.string.ap_group_expand,
+                                    ),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text =
+                            if (!isChild && wiFiDetail.children.isNotEmpty()) {
+                                "${wiFiDetail.wiFiIdentifier.title} (${wiFiDetail.children.size + 1})"
+                            } else {
+                                wiFiDetail.wiFiIdentifier.title
+                            },
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-                Text(
-                    text =
-                        if (!isChild && wiFiDetail.children.isNotEmpty()) {
-                            "${wiFiDetail.wiFiIdentifier.title} (${wiFiDetail.children.size + 1})"
-                        } else {
-                            wiFiDetail.wiFiIdentifier.title
-                        },
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
             }
 
             if (viewType == AccessPointViewType.COMPLETE) {
@@ -118,6 +130,7 @@ private fun AccessPointComplete(wiFiDetail: WiFiDetail) {
                 Image(
                     painter = painterResource(id = signal.strength.imageResource),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(colorResource(id = signal.strength.colorResource)),
                     modifier = Modifier.size(36.dp),
                 )
                 Text(
@@ -125,7 +138,7 @@ private fun AccessPointComplete(wiFiDetail: WiFiDetail) {
                     color = Frequency,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomStart),
                 )
                 Icon(
                     painter = painterResource(id = wiFiDetail.wiFiSecurity.security.imageResource),

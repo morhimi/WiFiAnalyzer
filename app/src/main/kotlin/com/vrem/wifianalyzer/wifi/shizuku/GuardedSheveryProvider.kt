@@ -15,17 +15,24 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
-package com.vrem.wifianalyzer.wifi.gateway
+package com.vrem.wifianalyzer.wifi.shizuku
 
-data class GatewayInfo(
-    val gatewayIp: String = "",
-    val localIp: String = "",
-    val interfaceName: String = "",
-    val isConnected: Boolean = false,
-    val ssid: String = "",
-    val linkSpeedMbps: Int = 0,
-) {
-    companion object {
-        val EMPTY = GatewayInfo()
+import android.os.Binder
+import android.os.Bundle
+import android.os.Process
+import com.hamondev.shevery.api.SheveryProvider
+
+/**
+ * The library answers "requestBinder" for any caller. Only this app and the Shevery server
+ * (root or shell) have a reason to call the provider, so every other caller is refused.
+ */
+class GuardedSheveryProvider : SheveryProvider() {
+    override fun call(
+        method: String,
+        arg: String?,
+        extras: Bundle?,
+    ): Bundle? {
+        enforceCallingUid(Binder.getCallingUid(), Process.myUid())
+        return super.call(method, arg, extras)
     }
 }

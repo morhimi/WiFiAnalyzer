@@ -311,7 +311,7 @@ fun SettingsScreen(
             SettingsPreferenceItem(
                 icon = painterResource(R.drawable.ic_reset),
                 title = stringResource(R.string.reset_title),
-                summary = stringResource(R.string.reset_title),
+                summary = stringResource(R.string.reset_message),
                 onClick = { showResetDialog = true },
             )
 
@@ -475,7 +475,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = { Text(stringResource(R.string.reset_title)) },
-            text = { Text(stringResource(R.string.reset_title)) },
+            text = { Text(stringResource(R.string.reset_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -483,12 +483,12 @@ fun SettingsScreen(
                         showResetDialog = false
                     },
                 ) {
-                    Text(stringResource(R.string.filter_apply))
+                    Text(stringResource(R.string.reset_title))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) {
-                    Text(stringResource(R.string.filter_close))
+                    Text(stringResource(android.R.string.cancel))
                 }
             },
         )

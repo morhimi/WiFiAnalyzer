@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"貢献者"</string>
-    <string name="about_description_text">"オープンソースの WiFiAnalyzer for Android を使って Wi-Fi ネットワークの状態、信号の強さ、混雑しているチャンネルの確認し Wi-Fi ネットワークを最適化します"</string>
+    <string name="about_description_text">"オープンソースの WaveNook for Android を使って Wi-Fi ネットワークの状態、信号の強さ、混雑しているチャンネルの確認し Wi-Fi ネットワークを最適化します"</string>
     <string name="about_description_title">"説明:"</string>
     <string name="about_documentation">"ドキュメント:"</string>
     <string name="about_faq">"よくある質問:"</string>

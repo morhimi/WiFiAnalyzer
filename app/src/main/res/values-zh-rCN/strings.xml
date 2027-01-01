@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"贡献者"</string>
-    <string name="about_description_text">"使用 WiFiAnalyzer 检查 Wi-Fi 网络状态、信号强度以及识别拥挤信道，从而优化您的 Wi-Fi 网络"</string>
+    <string name="about_description_text">"使用 WaveNook 检查 Wi-Fi 网络状态、信号强度以及识别拥挤信道，从而优化您的 Wi-Fi 网络"</string>
     <string name="about_description_title">"描述："</string>
     <string name="about_documentation">"文档："</string>
     <string name="about_faq">"常见问题："</string>

@@ -1,4 +1,4 @@
-Optimalizálja Wi‑Fi hálózatát: ellenőrizze a hálózat állapotát, a jelerősséget és azonosítsa a túlterhelt csatornákat a WiFiAnalyzer segítségével.
+Optimalizálja Wi‑Fi hálózatát: ellenőrizze a hálózat állapotát, a jelerősséget és azonosítsa a túlterhelt csatornákat a WaveNook segítségével.
 
 Funkciók:
 

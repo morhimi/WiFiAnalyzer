@@ -47,6 +47,8 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val ALIAS_PREFIX = "ap_alias_"
+
 @Singleton
 class SettingsRepository
     @Inject
@@ -249,7 +251,7 @@ class SettingsRepository
             bssid: String,
             alias: String,
         ) {
-            val key = stringPreferencesKey("ap_alias_" + bssid.uppercase())
+            val key = stringPreferencesKey(ALIAS_PREFIX + bssid.uppercase())
             dataStore.edit { preferences ->
                 if (alias.isBlank()) {
                     preferences.remove(key)
@@ -260,13 +262,17 @@ class SettingsRepository
         }
 
         fun getAlias(bssid: String): Flow<String> {
-            val key = stringPreferencesKey("ap_alias_" + bssid.uppercase())
+            val key = stringPreferencesKey(ALIAS_PREFIX + bssid.uppercase())
             return dataStore.data.map { it[key] ?: "" }
         }
 
         suspend fun resetToDefaults() {
             dataStore.edit { preferences ->
-                preferences.clear()
+                preferences
+                    .asMap()
+                    .keys
+                    .filterNot { it.name.startsWith(ALIAS_PREFIX) }
+                    .forEach { preferences.remove(it) }
             }
         }
     }

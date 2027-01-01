@@ -139,6 +139,10 @@ fun AboutScreen(
                 modifier = Modifier.padding(vertical = 16.dp),
             )
             Text(text = stringResource(id = R.string.about_description_text))
+            Text(
+                text = stringResource(id = R.string.about_modified_notice),
+                modifier = Modifier.padding(top = 8.dp),
+            )
 
             AboutLinkSection(titleRes = R.string.about_documentation, urlRes = R.string.about_documentation_url)
             AboutLinkSection(titleRes = R.string.about_how_to, urlRes = R.string.about_how_to_url)
@@ -240,8 +244,8 @@ private fun Modifier.clickableText(onClick: () -> Unit): Modifier =
 fun AboutScreenPreview() {
     WiFiAnalyzerTheme(darkTheme = false) {
         AboutScreen(
-            applicationName = "WiFiAnalyzer",
-            packageName = "com.vrem.wifianalyzer",
+            applicationName = "WaveNook",
+            packageName = "com.morhimi.wavenook",
             versionInfo = "1.0.0 (100)",
             copyright = "Copyright © 2015 - 2026",
             device = "Samsung - SM-G991B (API 33)",
@@ -259,8 +263,8 @@ fun AboutScreenPreview() {
 fun AboutScreenDarkPreview() {
     WiFiAnalyzerTheme(darkTheme = true) {
         AboutScreen(
-            applicationName = "WiFiAnalyzer",
-            packageName = "com.vrem.wifianalyzer",
+            applicationName = "WaveNook",
+            packageName = "com.morhimi.wavenook",
             versionInfo = "1.0.0 (100)",
             copyright = "Copyright © 2015 - 2026",
             device = "Samsung - SM-G991B (API 33)",

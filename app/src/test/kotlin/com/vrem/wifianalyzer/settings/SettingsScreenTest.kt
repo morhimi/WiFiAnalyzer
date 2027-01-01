@@ -18,8 +18,10 @@
 package com.vrem.wifianalyzer.settings
 
 import android.os.Build
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -121,7 +123,12 @@ class SettingsScreenTest {
                 .performScrollTo()
                 .performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNode(hasText("Apply") and hasClickAction()).performClick()
+            composeTestRule
+                .onNode(hasText("Your access point names are kept.", substring = true) and hasAnyAncestor(isDialog()))
+                .assertExists()
+            composeTestRule
+                .onNode(hasText("Reset") and hasClickAction() and hasAnyAncestor(isDialog()))
+                .performClick()
             composeTestRule.waitForIdle()
 
             verify(settingsRepository).resetToDefaults()
