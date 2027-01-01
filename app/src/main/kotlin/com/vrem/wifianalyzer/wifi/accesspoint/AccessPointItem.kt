@@ -59,7 +59,7 @@ fun AccessPointItem(
     modifier: Modifier = Modifier,
     isChild: Boolean = false,
     expanded: Boolean = false,
-    onToggleExpanded: () -> Unit = {},
+    onToggleExpanded: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -74,7 +74,7 @@ fun AccessPointItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!isChild && wiFiDetail.children.isNotEmpty()) {
+                if (onToggleExpanded != null && wiFiDetail.children.isNotEmpty()) {
                     IconButton(onClick = onToggleExpanded) {
                         Icon(
                             painter =
