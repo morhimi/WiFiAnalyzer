@@ -35,6 +35,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
 import com.hamondev.shevery.api.SheveryPrivilege
+import com.vrem.wifianalyzer.compose.SystemBarsEffect
 import com.vrem.wifianalyzer.compose.WiFiAnalyzerApp
 import com.vrem.wifianalyzer.compose.WiFiAnalyzerTheme
 import com.vrem.wifianalyzer.permission.PermissionRationaleDialog
@@ -130,6 +131,8 @@ class MainActivity : ComponentActivity() {
                     ThemeStyle.LIGHT -> false
                     ThemeStyle.SYSTEM -> isSystemInDarkTheme()
                 }
+
+            SystemBarsEffect(darkTheme = isDark)
 
             DisposableEffect(settingsData.keepScreenOn) {
                 keepScreenOn()
