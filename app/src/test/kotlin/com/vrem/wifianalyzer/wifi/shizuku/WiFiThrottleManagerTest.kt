@@ -17,7 +17,6 @@
  */
 package com.vrem.wifianalyzer.wifi.shizuku
 
-import android.content.ContentResolver
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,21 +39,22 @@ class WiFiThrottleManagerTest {
     private val settings: Settings = mock()
     private val shizukuRunner: ShizukuRunner = mock()
     private lateinit var context: Context
-    private lateinit var contentResolver: ContentResolver
+    private val scanThrottleSwitch: ScanThrottleSwitch = mock()
     private var mockSystemThrottleEnabled: Boolean = true
     private lateinit var fixture: WiFiThrottleManager
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        contentResolver = context.contentResolver
+        whenever(scanThrottleSwitch.enabled()).thenAnswer { mockSystemThrottleEnabled }
+        whenever(scanThrottleSwitch.command(false)).thenReturn(CMD_DISABLE_THROTTLE)
+        whenever(scanThrottleSwitch.command(true)).thenReturn(CMD_ENABLE_THROTTLE)
         whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHIZUKU)
         fixture =
             WiFiThrottleManager(
                 settings = settings,
                 shizukuRunner = shizukuRunner,
-                contentResolver = contentResolver,
-                systemThrottleReader = { mockSystemThrottleEnabled },
+                scanThrottleSwitch = scanThrottleSwitch,
             )
     }
 
@@ -361,24 +361,6 @@ class WiFiThrottleManagerTest {
     }
 
     @Test
-    fun defaultConstructorInitializesWithDefaultSystemThrottleReader() {
-        whenever(settings.shizukuThrottle()).thenReturn(true)
-        whenever(shizukuRunner.isAvailable()).thenReturn(true)
-        whenever(shizukuRunner.hasPermission()).thenReturn(true)
-        whenever(shizukuRunner.execute(CMD_DISABLE_THROTTLE)).thenReturn(true)
-
-        val manager = WiFiThrottleManager(settings, shizukuRunner, contentResolver)
-        assertThat(manager.wasThrottlingOriginallyEnabled).isNull()
-        assertThat(manager.throttledByApp).isFalse()
-
-        manager.onAppStart()
-
-        assertThat(manager.wasThrottlingOriginallyEnabled).isTrue()
-        assertThat(manager.lastApplyFailed).isTrue()
-        assertThat(manager.status.value.state).isEqualTo(ThrottleState.FAILED)
-    }
-
-    @Test
     fun refreshStatusReportsReadyWhenSettingDisabledEvenIfSystemThrottleDisabled() {
         whenever(shizukuRunner.isAvailable()).thenReturn(true)
         whenever(shizukuRunner.provider()).thenReturn(PrivilegeProvider.SHEVERY)
@@ -449,5 +431,10 @@ class WiFiThrottleManagerTest {
 
         assertThat(fixture.status.value.state).isEqualTo(ThrottleState.UNAVAILABLE)
         verify(shizukuRunner, never()).execute(any())
+    }
+
+    private companion object {
+        const val CMD_DISABLE_THROTTLE = "disable"
+        const val CMD_ENABLE_THROTTLE = "enable"
     }
 }

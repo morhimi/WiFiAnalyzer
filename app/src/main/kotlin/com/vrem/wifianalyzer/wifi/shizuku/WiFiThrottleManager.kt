@@ -17,7 +17,6 @@
  */
 package com.vrem.wifianalyzer.wifi.shizuku
 
-import android.content.ContentResolver
 import android.content.Context
 import com.vrem.wifianalyzer.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,13 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
-import android.provider.Settings as AndroidSettings
-
-internal const val SETTING_WIFI_SCAN_THROTTLE_ENABLED = "wifi_scan_throttle_enabled"
-internal const val CMD_DISABLE_THROTTLE =
-    "settings put global wifi_scan_throttle_enabled 0"
-internal const val CMD_ENABLE_THROTTLE =
-    "settings put global wifi_scan_throttle_enabled 1"
 
 enum class ThrottleState {
     UNAVAILABLE,
@@ -55,12 +47,7 @@ class WiFiThrottleManager
     constructor(
         private val settings: Settings,
         private val shizukuRunner: ShizukuRunner,
-        private val contentResolver: ContentResolver,
-        private val systemThrottleReader: (ContentResolver) -> Boolean = { cr ->
-            runCatching {
-                AndroidSettings.Global.getInt(cr, SETTING_WIFI_SCAN_THROTTLE_ENABLED, 1) == 1
-            }.getOrDefault(true)
-        },
+        private val scanThrottleSwitch: ScanThrottleSwitch,
     ) {
         @Volatile
         internal var wasThrottlingOriginallyEnabled: Boolean? = null
@@ -117,7 +104,7 @@ class WiFiThrottleManager
                     )
                 return
             }
-            val throttleEnabled = systemThrottleReader(contentResolver)
+            val throttleEnabled = scanThrottleSwitch.enabled()
             val state =
                 when {
                     throttledByApp && !throttleEnabled -> ThrottleState.ACTIVE
@@ -156,7 +143,7 @@ class WiFiThrottleManager
             }
 
             if (wasThrottlingOriginallyEnabled == null) {
-                wasThrottlingOriginallyEnabled = systemThrottleReader(contentResolver)
+                wasThrottlingOriginallyEnabled = scanThrottleSwitch.enabled()
             }
 
             if (wasThrottlingOriginallyEnabled == false) {
@@ -165,8 +152,8 @@ class WiFiThrottleManager
                 return
             }
 
-            val executed = shizukuRunner.execute(CMD_DISABLE_THROTTLE)
-            val stillEnabled = systemThrottleReader(contentResolver)
+            val executed = shizukuRunner.execute(scanThrottleSwitch.command(enable = false))
+            val stillEnabled = scanThrottleSwitch.enabled()
             if (executed && !stillEnabled) {
                 throttledByApp = true
                 lastApplyFailed = false
@@ -205,7 +192,7 @@ class WiFiThrottleManager
 
         private fun restoreThrottling() {
             if (throttledByApp) {
-                if (shizukuRunner.execute(CMD_ENABLE_THROTTLE)) {
+                if (shizukuRunner.execute(scanThrottleSwitch.command(enable = true))) {
                     throttledByApp = false
                 }
             }
