@@ -27,4 +27,4 @@ To delete this data, clear the app's storage in Android settings or uninstall th
 
 ## Changes and contact
 
-Changes to this policy are published on this page. For questions, [open an issue](https://github.com/morhimi/WiFiAnalyzer/issues). Issues are public, so please do not include personal details.
+Changes to this policy are published on this page. For questions, [open an issue](https://github.com/morhimi/wavenook/issues). Issues are public, so please do not include personal details.

@@ -72,7 +72,7 @@ Release signing reads `app/androidkeystore.properties`, which must never be comm
 
 ## Feedback
 
-[Open an issue](https://github.com/morhimi/WiFiAnalyzer/issues). Please do not report WaveNook problems to the WiFiAnalyzer project.
+[Open an issue](https://github.com/morhimi/wavenook/issues). Please do not report WaveNook problems to the WiFiAnalyzer project.
 
 ## License
 

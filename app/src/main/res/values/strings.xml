@@ -22,11 +22,11 @@
     <string name="about_description_text">"Optimize your Wi-Fi network, by checking Wi-Fi network status, signal strength and identifying crowded channels using an open-source WaveNook for Android"</string>
     <string name="about_description_title">"Description:"</string>
     <string name="about_documentation">"Documentation:"</string>
-    <string name="about_documentation_url" translatable="false">"https://github.com/morhimi/WiFiAnalyzer/blob/main/USER_MANUAL.md"</string>
+    <string name="about_documentation_url" translatable="false">"https://github.com/morhimi/wavenook/blob/main/USER_MANUAL.md"</string>
     <string name="about_faq">"FAQ:"</string>
-    <string name="about_faq_url" translatable="false">"https://github.com/morhimi/WiFiAnalyzer#faq"</string>
+    <string name="about_faq_url" translatable="false">"https://github.com/morhimi/wavenook#faq"</string>
     <string name="about_how_to">"How-to:"</string>
-    <string name="about_how_to_url" translatable="false">"https://github.com/morhimi/WiFiAnalyzer#how-to"</string>
+    <string name="about_how_to_url" translatable="false">"https://github.com/morhimi/wavenook#how-to"</string>
     <string name="about_libraries_title">"Libraries Used:"</string>
     <string name="about_library_graph" translatable="false">"Vico"</string>
     <string name="about_library_graph_url" translatable="false">"https://github.com/patrykandpatrick/vico"</string>
@@ -35,7 +35,7 @@
     <string name="about_license_title">"License:"</string>
     <string name="about_modified_notice">"WaveNook is a modified version of WiFiAnalyzer by VREM Software Development. It is not affiliated with or endorsed by VREM Software Development."</string>
     <string name="about_privacy_policy">"Privacy Policy:"</string>
-    <string name="about_privacy_policy_url" translatable="false">"https://github.com/morhimi/WiFiAnalyzer/blob/main/PRIVACY.md"</string>
+    <string name="about_privacy_policy_url" translatable="false">"https://github.com/morhimi/wavenook/blob/main/PRIVACY.md"</string>
     <string name="about_write_review">"Write a Review"</string>
     <string name="action_about">"About"</string>
     <string name="action_access_points">"Access Points"</string>
@@ -64,7 +64,7 @@
     <string name="app_copyright">"Copyright \u00A9 2015 \u002D"</string>
     <string name="app_full_name" translatable="false">"WaveNook: WiFi Analyzer"</string>
     <string name="app_name" translatable="false">"WaveNook"</string>
-    <string name="app_url" translatable="false">"https://github.com/morhimi/WiFiAnalyzer"</string>
+    <string name="app_url" translatable="false">"https://github.com/morhimi/wavenook"</string>
     <string name="cache_off_key" translatable="false">"cache_off"</string>
     <string name="cache_off_title" translatable="false">"Cache off"</string>
     <string name="channel_from_to" translatable="false">"->"</string>
@@ -140,9 +140,10 @@
     <string name="navigation_drawer_open">"Open navigation drawer"</string>
     <string name="no_data">"No Data"</string>
     <string name="no_data_msg">"Please visit frequently ask questions section on our website."</string>
-    <string name="no_data_url" translatable="false">"https://github.com/morhimi/WiFiAnalyzer#faq"</string>
+    <string name="no_data_url" translatable="false">"https://github.com/morhimi/wavenook#faq"</string>
     <string name="permission_msg">"As of Android Marshmallow, location permissions are required to perform a Wi-Fi scan. You will be prompted to enable location services/permissions. Since this app does not require internet access, you can be confident that this app cannot transmit your location!"</string>
     <string name="reset_key" translatable="false">"reset"</string>
+    <string name="reset_message">"Settings and filters go back to their defaults. Your access point names are kept."</string>
     <string name="reset_title">"Reset"</string>
     <string name="scan_speed_key" translatable="false">"scan_speed"</string>
     <string name="scan_speed_summary">"%s seconds between each scan"</string>

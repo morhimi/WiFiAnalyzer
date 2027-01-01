@@ -24,6 +24,6 @@ Android requires it for Wi-Fi scanning. WaveNook doesn't read your GPS position.
 
 OPEN SOURCE
 WaveNook is licensed under GPLv3. It is a modified version of WiFiAnalyzer by VREM Software Development, and is not affiliated with or endorsed by VREM.
-Source code: https://github.com/morhimi/WiFiAnalyzer
+Source code: https://github.com/morhimi/wavenook
 
 WaveNook is not a password cracking or phishing tool.

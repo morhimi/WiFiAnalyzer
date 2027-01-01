@@ -19,7 +19,6 @@ package com.vrem.wifianalyzer.wifi.detailview
 
 import android.os.Build
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -69,7 +68,7 @@ class WiFiDetailDialogTest {
             }
         }
 
-        composeTestRule.onAllNodesWithText("TestSSID", substring = true)[0].assertExists()
+        composeTestRule.onNodeWithText("TestSSID", substring = true).assertExists()
         composeTestRule.onNodeWithText("Edit Alias").performClick()
         assertThat(editAliasDetail).isEqualTo(detail)
     }
@@ -90,9 +89,9 @@ class WiFiDetailDialogTest {
             }
         }
 
-        composeTestRule.onAllNodesWithText("SSID_ONE", substring = true)[0].assertExists()
+        composeTestRule.onNodeWithText("SSID_ONE", substring = true).assertExists()
         composeTestRule.onNodeWithText("OK").performClick()
-        composeTestRule.onAllNodesWithText("SSID_TWO", substring = true)[0].assertExists()
+        composeTestRule.onNodeWithText("SSID_TWO", substring = true).assertExists()
         composeTestRule.onNodeWithText("OK").performClick()
         assertThat(dismissed).isTrue()
     }

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ WiFiAnalyzer
+  ~ Copyright (C) 2015 - 2026 VREM Software Development <VREMSoftwareDevelopment@gmail.com>
+  ~
+  ~ This program is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ This program is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with this program.  If not, see <http://www.gnu.org/licenses/>
+  -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+    <configuration>
+        <verify-metadata>true</verify-metadata>
+        <verify-signatures>false</verify-signatures>
+        <trusted-artifacts>
+            <!-- Only Shevery is pinned: it comes from a Git branch, whose files can change. -->
+            <trust group="^(?!com\.hamondev\.shevery).*$" regex="true" />
+        </trusted-artifacts>
+    </configuration>
+    <components>
+        <component group="com.hamondev.shevery.api" name="aidl" version="14.7.0">
+            <artifact name="aidl-14.7.0-javadoc.jar">
+                <sha256 value="4862e99d3a279bfdac98b74d7e5d823d78ceae68403fa4dd61479f8caef7de89" />
+            </artifact>
+            <artifact name="aidl-14.7.0-sources.jar">
+                <sha256 value="38a888bfaa1d7aff8f1354a600c4da1e32e4c82dd1a3cc54dc7e08aa6b39bf53" />
+            </artifact>
+            <artifact name="aidl-14.7.0.aar">
+                <sha256 value="4fc4d02d24d48bfd8b79f3083b55dcbf2c769c998015319946e7fdf9d30976ae" />
+            </artifact>
+            <artifact name="aidl-14.7.0.module">
+                <sha256 value="5efe98012beadeef8b646f26ac2201b3ee57e9c39718885227009db48434f2bc" />
+            </artifact>
+            <artifact name="aidl-14.7.0.pom">
+                <sha256 value="cdcab7bda51fb40746c5c1a605ad868735016c2eb7b65313d7be7042a726ccf3" />
+            </artifact>
+        </component>
+        <component group="com.hamondev.shevery.api" name="api" version="14.7.0">
+            <artifact name="api-14.7.0-javadoc.jar">
+                <sha256 value="274b9ea435a145e54f484282c0e3634c24b0ca45dd3330d991b884c6cedd9efa" />
+            </artifact>
+            <artifact name="api-14.7.0-sources.jar">
+                <sha256 value="063c941cf1046d39f5e5624b5bd0bcd732276a518d93df548b69d1ea9f8af611" />
+            </artifact>
+            <artifact name="api-14.7.0.aar">
+                <sha256 value="eb5cca026c616ac9b298d9b52d1afa2ebc249f3561c91aab41a1625bf17de621" />
+            </artifact>
+            <artifact name="api-14.7.0.module">
+                <sha256 value="5fc30dc25263378cbb97c81cdea2b2f2344edb3c77ce148922d1394f903031b2" />
+            </artifact>
+            <artifact name="api-14.7.0.pom">
+                <sha256 value="dc750225cbd094b7b8952ecc9bbed3566ced8836d64d48cb192339f9b80b17f4" />
+            </artifact>
+        </component>
+        <component group="com.hamondev.shevery.api" name="provider" version="14.7.0">
+            <artifact name="provider-14.7.0-javadoc.jar">
+                <sha256 value="3a37fe5950e130535a8ad7debcdf8d41c10762b2dc802081601e1232721e2f32" />
+            </artifact>
+            <artifact name="provider-14.7.0-sources.jar">
+                <sha256 value="a58e3db7a3b4db0ec96dc8dd327e1585a7f2568e39a569d7bb268b266d5e23e6" />
+            </artifact>
+            <artifact name="provider-14.7.0.aar">
+                <sha256 value="a9cd31b4784e1191192c418882df973f4e7e1109835462da58240ee12b006a77" />
+            </artifact>
+            <artifact name="provider-14.7.0.module">
+                <sha256 value="d71e80bf62f720ffbd70163b36d52a04faf8ac93fbd81a27658ae72bfe14f18e" />
+            </artifact>
+            <artifact name="provider-14.7.0.pom">
+                <sha256 value="75495a485b132777a50205454ae0231a8c6f62ce34b20fc3f1ec458a3bfa17ee" />
+            </artifact>
+        </component>
+        <component group="com.hamondev.shevery.api" name="shared" version="14.7.0">
+            <artifact name="shared-14.7.0-javadoc.jar">
+                <sha256 value="862d94cb96f4836b06c7387488f9f079e82a86a0c15f5ef963a96e9bf00516f6" />
+            </artifact>
+            <artifact name="shared-14.7.0-sources.jar">
+                <sha256 value="65996d13a42b6c733e850a389d02fc7f718689db349756f47352dc250d7b386b" />
+            </artifact>
+            <artifact name="shared-14.7.0.aar">
+                <sha256 value="055ab71330cda77af858f5e42dc18656209f0385edc698c2446598da4ffb8f54" />
+            </artifact>
+            <artifact name="shared-14.7.0.module">
+                <sha256 value="6477d350964d93eb828584754c1864824a2dd6613008537e66ce33e75de8b1b8" />
+            </artifact>
+            <artifact name="shared-14.7.0.pom">
+                <sha256 value="f3621629c42a558813f019dbcf0be26351b6e344a4343d7fabe6095fd816fc57" />
+            </artifact>
+        </component>
+    </components>
+</verification-metadata>

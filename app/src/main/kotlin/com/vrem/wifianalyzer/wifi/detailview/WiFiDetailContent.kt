@@ -56,7 +56,11 @@ fun WiFiDetailContent(wiFiDetail: WiFiDetail) {
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
         ) {
-            AccessPointItem(wiFiDetail = wiFiDetail, viewType = AccessPointViewType.COMPLETE)
+            AccessPointItem(
+                wiFiDetail = wiFiDetail,
+                viewType = AccessPointViewType.COMPLETE,
+                showTitle = false,
+            )
 
             Text(
                 text = stringResource(id = signal.wiFiBand.textResource),

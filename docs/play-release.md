@@ -7,7 +7,7 @@ Draft answers for Play Console. Check them against the form's current wording be
 - Title, short and full descriptions: `fastlane/metadata/android/en-US`
 - Icon and feature graphic: `fastlane/metadata/android/en-US/images`
 - Category: Tools
-- Privacy policy: https://github.com/morhimi/WiFiAnalyzer/blob/main/PRIVACY.md
+- Privacy policy: https://github.com/morhimi/wavenook/blob/main/PRIVACY.md
 - Screenshots: use made-up network names. Real SSIDs and BSSIDs can reveal a location.
 
 ## Precise location declaration
