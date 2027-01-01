@@ -18,7 +18,7 @@
   -->
 <resources>
     <string name="about_contributor_title">"Contributeurs"</string>
-    <string name="about_description_text">"Optimisez votre réseau Wi-Fi en vérifiant l'état du réseau, la puissance du signal et en identifiant les canaux encombrés grâce à WiFiAnalyzer open source pour Android"</string>
+    <string name="about_description_text">"Optimisez votre réseau Wi-Fi en vérifiant l'état du réseau, la puissance du signal et en identifiant les canaux encombrés grâce à WaveNook open source pour Android"</string>
     <string name="about_description_title">"Description :"</string>
     <string name="about_documentation">"Documentation :"</string>
     <string name="about_faq">"Foire aux questions :"</string>

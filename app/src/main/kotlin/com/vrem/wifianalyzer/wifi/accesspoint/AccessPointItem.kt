@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ fun AccessPointItem(
     modifier: Modifier = Modifier,
     isChild: Boolean = false,
     expanded: Boolean = false,
+    onToggleExpanded: () -> Unit = {},
 ) {
     Row(
         modifier =
@@ -73,14 +75,19 @@ fun AccessPointItem(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!isChild && wiFiDetail.children.isNotEmpty()) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                id = if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
-                            ),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    IconButton(onClick = onToggleExpanded) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    id = if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more,
+                                ),
+                            contentDescription =
+                                stringResource(
+                                    id = if (expanded) R.string.ap_group_collapse else R.string.ap_group_expand,
+                                ),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
                 Text(
                     text =

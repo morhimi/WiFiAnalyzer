@@ -52,14 +52,8 @@ fun AccessPointsList(
                 wiFiDetail = detail,
                 viewType = viewType,
                 expanded = isExpanded,
-                modifier =
-                    Modifier.clickable {
-                        if (detail.children.isNotEmpty()) {
-                            expandedStates[groupKey] = !isExpanded
-                        } else {
-                            onDetailClick(detail)
-                        }
-                    },
+                onToggleExpanded = { expandedStates[groupKey] = !isExpanded },
+                modifier = Modifier.clickable { onDetailClick(detail) },
             )
 
             if (isExpanded) {

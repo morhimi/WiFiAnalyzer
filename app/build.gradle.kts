@@ -117,7 +117,7 @@ configure<ApplicationExtension> {
     buildToolsVersion = "36.1.0"
 
     defaultConfig {
-        applicationId = "com.vrem.wifianalyzer"
+        applicationId = "com.morhimi.wavenook"
         minSdk = 24
         targetSdk = 37
         versionCode = versionStore

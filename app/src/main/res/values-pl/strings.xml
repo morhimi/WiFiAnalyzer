@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"Współtwórcy"</string>
-    <string name="about_description_text">"Zoptymalizuj twoją sieć Wi-Fi, poprzez sprawdzanie statusu sieci Wi-Fi, siłę sygnału i identyfikowanie zatłoczonych kanałów używając otwartej aplikacji WiFiAnalyzer dla Androida"</string>
+    <string name="about_description_text">"Zoptymalizuj twoją sieć Wi-Fi, poprzez sprawdzanie statusu sieci Wi-Fi, siłę sygnału i identyfikowanie zatłoczonych kanałów używając otwartej aplikacji WaveNook dla Androida"</string>
     <string name="about_description_title">"Opis:"</string>
     <string name="about_documentation">"Dokumentacja:"</string>
     <string name="about_faq">"Najczęściej zadawane pytania:"</string>

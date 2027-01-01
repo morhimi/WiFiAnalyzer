@@ -1,4 +1,4 @@
-WiFiAnalyzer ile Wi-Fi ağınızı optimize edin; Wi-Fi ağ durumu, sinyal gücü kontrolü yapın ve yoğun kanalları tespit edin
+WaveNook ile Wi-Fi ağınızı optimize edin; Wi-Fi ağ durumu, sinyal gücü kontrolü yapın ve yoğun kanalları tespit edin
 
 Özellikler:
 

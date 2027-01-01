@@ -1,17 +1,29 @@
-Optimize your Wi-Fi network, by checking Wi-Fi network status, signal strength and identifying crowded channels using WiFiAnalyzer
+Got a mesh network where every access point has the same name? WaveNook lets you give each one its own name, such as Living Room or Office, and shows that name in lists and graphs.
 
-Features:
+See which access point you're connected to, how strong the signal is in each room, and which channels are less crowded.
 
-* Identify nearby Access Points
-* Graph channels signal strength
-* Graph Access Point signal strength over time
-* Analyze Wi-Fi networks to rate channels
-* HT/VHT Detection - 40/80/160/320 MHz (Requires hardware/software support)
-* 2.4 GHz, 5 GHz and 6 GHz Wi-Fi bands (Requires hardware/software support)
-* Access Point view complete or compact
-* Estimated Distance to the Access Points
-* Export access points details
-* Dark, Light and System theme available
-* Pause/Resume scanning
-* Available filters: Wi-Fi band, Signal strength, Security and SSID
-* Vendor/OUI Database Lookup
+FEATURES
+* Name your access points
+* Signal strength graphs by channel and over time
+* Channel ratings to help you find less crowded channels
+* 2.4 GHz, 5 GHz and 6 GHz bands (requires device support)
+* Group access points by network or channel
+* Filter by band, signal strength, security and network name
+* Estimated distance to access points
+* Export access point details
+* Vendor lookup
+* Light and dark themes
+
+PRIVATE
+* No ads, accounts or analytics
+* No internet permission
+* Your access point names are stored on your device
+
+WHY LOCATION PERMISSION?
+Android requires it for Wi-Fi scanning. WaveNook doesn't read your GPS position.
+
+OPEN SOURCE
+WaveNook is licensed under GPLv3. It is a modified version of WiFiAnalyzer by VREM Software Development, and is not affiliated with or endorsed by VREM.
+Source code: https://github.com/morhimi/WiFiAnalyzer
+
+WaveNook is not a password cracking or phishing tool.

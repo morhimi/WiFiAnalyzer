@@ -248,7 +248,7 @@ class SettingsRepositoryTest {
         }
 
     @Test
-    fun resetToDefaultsClearsAllData() =
+    fun resetToDefaultsClearsSettingsAndKeepsAliases() =
         runTest {
             fixture.updateScanSpeed("20")
             fixture.updateCacheOff(true)
@@ -259,7 +259,7 @@ class SettingsRepositoryTest {
             val data = fixture.settingsData.first()
             assertThat(data.scanSpeed).isEqualTo(5)
             assertThat(data.cacheOff).isFalse()
-            assertThat(fixture.getAlias("AA:BB:CC:DD:EE:FF").first()).isEmpty()
+            assertThat(fixture.getAlias("AA:BB:CC:DD:EE:FF").first()).isEqualTo("Alias")
         }
 
     @Test

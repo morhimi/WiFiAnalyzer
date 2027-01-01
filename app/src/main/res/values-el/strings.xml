@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"Συντελεστές"</string>
-    <string name="about_description_text">"Βελτιστοποιήστε το Wi-Fi σας, ελέγχοντας την κατάσταση του δικτύου, την ισχύ του σήματος και τα πολυσύχναστα κανάλια, χρησιμοποιώντας το ανοιχτού κώδικα WiFiAnalyzer για Android"</string>
+    <string name="about_description_text">"Βελτιστοποιήστε το Wi-Fi σας, ελέγχοντας την κατάσταση του δικτύου, την ισχύ του σήματος και τα πολυσύχναστα κανάλια, χρησιμοποιώντας το ανοιχτού κώδικα WaveNook για Android"</string>
     <string name="about_description_title">"Περιγραφή:"</string>
     <string name="about_documentation">"Τεκμηρίωση:"</string>
     <string name="about_faq">"Συχνές Ερωτήσεις:"</string>

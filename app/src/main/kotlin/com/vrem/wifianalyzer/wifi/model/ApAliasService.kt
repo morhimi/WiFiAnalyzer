@@ -18,6 +18,7 @@
 package com.vrem.wifianalyzer.wifi.model
 
 import com.vrem.util.EMPTY
+import com.vrem.wifianalyzer.settings.ALIAS_PREFIX
 import com.vrem.wifianalyzer.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,9 +78,5 @@ class ApAliasService(
         scope.launch {
             settingsRepository.saveAlias(key, "")
         }
-    }
-
-    companion object {
-        private const val ALIAS_PREFIX = "ap_alias_"
     }
 }

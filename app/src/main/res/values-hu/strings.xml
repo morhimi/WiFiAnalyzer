@@ -18,7 +18,7 @@
   -->
 <resources>
     <string name="about_contributor_title">"Közreműködők"</string>
-    <string name="about_description_text">"Optimalizálja Wi‑Fi hálózatát a hálózati állapot és a jelerősség ellenőrzésével, valamint a túlterhelt csatornák azonosításával az Android számára készült nyílt forráskódú WiFiAnalyzer segítségével"</string>
+    <string name="about_description_text">"Optimalizálja Wi‑Fi hálózatát a hálózati állapot és a jelerősség ellenőrzésével, valamint a túlterhelt csatornák azonosításával az Android számára készült nyílt forráskódú WaveNook segítségével"</string>
     <string name="about_description_title">"Leírás:"</string>
     <string name="about_documentation">"Dokumentáció:"</string>
     <string name="about_faq">"Gyakran Ismételt Kérdések:"</string>

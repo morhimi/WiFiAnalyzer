@@ -81,31 +81,6 @@ class PackageCycleTest {
                         "com.vrem.wifianalyzer.permission..",
                         "com.vrem.wifianalyzer.wifi.scanner..",
                         "com.vrem.wifianalyzer.wifi.shizuku..",
-                        "com.vrem.wifianalyzer.wifi.gateway..",
-                    ),
-                )
-
-        val actual = rule.evaluate(classes)
-
-        assertThat(actual.hasViolation()).describedAs(actual.failureReport.toString()).isFalse
-    }
-
-    @Test
-    fun gatewayDependsOnNoUiOrOtherFeaturePackages() {
-        val rule =
-            noClasses()
-                .that()
-                .resideInAPackage("com.vrem.wifianalyzer.wifi.gateway..")
-                .should()
-                .dependOnClassesThat(
-                    resideInAnyPackage(
-                        "com.vrem.wifianalyzer.compose..",
-                        "com.vrem.wifianalyzer.navigation..",
-                        "com.vrem.wifianalyzer.settings..",
-                        "com.vrem.wifianalyzer.di..",
-                        "com.vrem.wifianalyzer.export..",
-                        "com.vrem.wifianalyzer.wifi.scanner..",
-                        "com.vrem.wifianalyzer.wifi.shizuku..",
                     ),
                 )
 
@@ -128,7 +103,6 @@ class PackageCycleTest {
                         "com.vrem.wifianalyzer.di..",
                         "com.vrem.wifianalyzer.export..",
                         "com.vrem.wifianalyzer.wifi.scanner..",
-                        "com.vrem.wifianalyzer.wifi.gateway..",
                     ),
                 )
 
@@ -150,7 +124,6 @@ class PackageCycleTest {
                         "com.vrem.wifianalyzer.di..",
                         "com.vrem.wifianalyzer.export..",
                         "com.vrem.wifianalyzer.wifi.scanner..",
-                        "com.vrem.wifianalyzer.wifi.gateway..",
                         "com.vrem.wifianalyzer.wifi.shizuku..",
                     ),
                 )

@@ -16,3 +16,7 @@ androidkeystore*
 plans
 settings.*.json
 .artifacts/
+
+# Signing keys
+*.jks
+*.keystore

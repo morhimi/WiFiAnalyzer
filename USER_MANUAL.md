@@ -1,4 +1,4 @@
-# WiFiAnalyzer User Manual
+# WaveNook User Manual
 
 ## Table of Contents
 
@@ -57,7 +57,7 @@ The filter dialog lets you focus on Wi-Fi networks that matter most to you by co
 
 ## Settings and Customization
 
-WiFiAnalyzer offers several options to customize your experience. These are typically found in the app's settings menu.
+WaveNook offers several options to customize your experience. These are typically found in the app's settings menu.
 
 *   **Themes:** Choose between Dark, Light, and System themes to match your preference.
 *   **Access Point View:** You can switch between a complete view with all details for each access point, or a compact view that shows only the most essential information.
@@ -79,7 +79,7 @@ WiFiAnalyzer offers several options to customize your experience. These are typi
 
 ## Interpreting Wi-Fi Data
 
-This section helps you understand the data presented in WiFiAnalyzer, so you can make informed decisions about your Wi-Fi network.
+This section helps you understand the data presented in WaveNook, so you can make informed decisions about your Wi-Fi network.
 
 ### Signal Strength
 
@@ -115,7 +115,7 @@ This graph shows the signal strength of a selected access point over time. It's 
 
 ### Channel Rating
 
-WiFiAnalyzer analyzes the Wi-Fi networks and rates the channels. The rating is based on factors like signal strength, congestion, and interference. Use this rating to choose the best channel for your router. A higher star rating indicates a better channel.
+WaveNook analyzes the Wi-Fi networks and rates the channels. The rating is based on factors like signal strength, congestion, and interference. Use this rating to choose the best channel for your router. A higher star rating indicates a better channel.
 
 ### Wi-Fi Bands and Channel Width (HT/VHT)
 
@@ -139,6 +139,6 @@ The vendor name is displayed next to the access point in the list view.
 
 ### Estimated Distance
 
-WiFiAnalyzer provides an estimated distance to each access point. This calculation is based on the signal strength and the frequency of the Wi-Fi signal, using the Free-space path loss model.
+WaveNook provides an estimated distance to each access point. This calculation is based on the signal strength and the frequency of the Wi-Fi signal, using the Free-space path loss model.
 
 Keep in mind that this is an **estimation**. The accuracy can be affected by obstacles like walls, furniture, and other electronic devices. Use it as a general guideline to understand the proximity of different access points.

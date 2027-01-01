@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"Contributori"</string>
-    <string name="about_description_text">"Ottimizza la tua rete Wi-Fi, controllando lo stato, la potenza del segnale e identificando i canali affollati, usando un WiFiAnalyzer per Android"</string>
+    <string name="about_description_text">"Ottimizza la tua rete Wi-Fi, controllando lo stato, la potenza del segnale e identificando i canali affollati, usando un WaveNook per Android"</string>
     <string name="about_description_title">"Descrizione:"</string>
     <string name="about_documentation">"Documentazione:"</string>
     <string name="about_faq">"Domande frequenti:"</string>

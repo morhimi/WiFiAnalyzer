@@ -19,7 +19,7 @@
 
 <resources>
     <string name="about_contributor_title">"Сътрудници"</string>
-    <string name="about_description_text">"Оптимизирайте своята Wi-Fi мрежа, като проверите състоянието на Wi-Fi мрежата, силата на сигнала и идентифицирате пренаселените канали, използвайки WiFiAnalyzer с отворен код за Android"</string>
+    <string name="about_description_text">"Оптимизирайте своята Wi-Fi мрежа, като проверите състоянието на Wi-Fi мрежата, силата на сигнала и идентифицирате пренаселените канали, използвайки WaveNook с отворен код за Android"</string>
     <string name="about_description_title">"Описание:"</string>
     <string name="about_documentation">"Документация:"</string>
     <string name="about_faq">"ЧЗВ:"</string>

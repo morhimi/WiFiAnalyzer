@@ -161,15 +161,6 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideGatewayProvider(
-        connectivityManager: ConnectivityManager,
-        wifiManager: WifiManager,
-    ): com.vrem.wifianalyzer.wifi.gateway.GatewayProvider =
-        com.vrem.wifianalyzer.wifi.gateway
-            .GatewayProvider(connectivityManager, wifiManager)
-
-    @Provides
-    @Singleton
     fun provideContentResolver(
         @ApplicationContext context: Context,
     ): ContentResolver = context.contentResolver
